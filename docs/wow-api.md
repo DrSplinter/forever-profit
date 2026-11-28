@@ -99,3 +99,28 @@ running `/reload`, the command reported one known inventory and 40 known
 sell prices with both windows closed. These checks used read-only capture.
 Finite stock units for multi-item lots still require confirmation. Auction,
 SavedVariables and transaction APIs are outside M2.
+
+## M3 recommendation scheduling
+
+The installed Forever executable reports `1.60.1.71139`. The installed
+ForeverLootSparkles addon uses `Frame:SetScript("OnUpdate", callback)` in
+`ForeverLootSparkles.lua`. ForeverProfit uses the same frame callback pattern
+to advance the planner and removes the handler when search completes. Item
+names use the existing `C_Item.GetItemInfo` call, with an item ID fallback.
+
+### M3 live smoke
+
+On 2026-11-28, the reviewed addon ran in the installed Forever client on
+build 71139. The chat command showed the search message before the results.
+All three runs reported `Best valued plan found (attempt_limit)`.
+
+| Open window | Observed result |
+| --- | --- |
+| Neither | One known inventory, 40 known sell prices, zero profit and cash change, and no recommended actions. |
+| Innkeeper Skindle | 10 known and two unknown purchase offers, 50 known sell prices, zero profit and cash change, and no recommended actions. |
+| Leatherworking after closing the merchant | The snapshot reported 12 stale purchase offers, 56 known recipes, one unknown recipe (`recipe_unavailable_or_unsupported`) and 127 known sell prices. The plan showed 56 one-craft assumptions and no capped recipes, estimated 476 copper profit and 17,236 copper cash gain, and listed crafting Hillman's Leather Gloves and Hillman's Cloak followed by sales. |
+
+The view included coverage, snapshot limits and refresh guidance with an
+empty plan. The Leatherworking plan included sales of already-owned items
+under the positive-profit cash tie-break. No recommended actions were
+executed and no Lua error was visible during the smoke test.

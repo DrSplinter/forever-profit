@@ -1,10 +1,12 @@
 ## Interface: 16001
 ## Title: ForeverProfit
-## Notes: Client compatibility smoke addon
+## Notes: Vendor crafting recommendations
 
 Core\Resources.lua
 Core\Plans.lua
+Optimizer\Planner.lua
 Market\Snapshot.lua
 Wow\Capture.lua
 Wow\Session.lua
+UI\Recommendation.lua
 Smoke.lua

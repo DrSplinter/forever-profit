@@ -180,6 +180,7 @@ local function recipeValue(trade, spell, itemRecipeType, basicReagentType, id, i
         item = schematic.outputItemID, count = schematic.quantityMin,
         durationMs = math.ceil(castTime), reagents = reagentRows,
         limit = positive(charges) and charges or 1,
+        reportedCharges = charges, reportedCooldown = cooldown, reportedDaily = daily,
     }
 end
 

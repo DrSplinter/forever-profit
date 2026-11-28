@@ -5,6 +5,10 @@ assert(namespace.Resources and namespace.Plans, "ForeverProfit core modules did 
 
 SLASH_FOREVERPROFIT1 = "/foreverprofit"
 SlashCmdList.FOREVERPROFIT = function(command)
+    if command == "plan" then
+        namespace.recommend()
+        return
+    end
     if command == "snapshot" then
         local snapshot = namespace.captureSnapshot()
         for _, channel in ipairs({ "inventory", "buys", "recipes", "sells" }) do
