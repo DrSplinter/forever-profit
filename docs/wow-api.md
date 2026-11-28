@@ -1,7 +1,7 @@
 # Client API evidence
 
-Live smoke test status: the bootstrap loaded and responded in-game before
-and after `/reload`. Live verification of M1 and AddOns list settings is pending.
+Live smoke test status: the bootstrap and M1 both loaded and responded in-game
+before and after `/reload`. AddOns list settings remain unconfirmed.
 
 ## Installed client evidence
 
@@ -31,7 +31,15 @@ the bootstrap TOC. The tester confirmed the same output before `/reload`.
 For M1, the installed executable still reported version `1.60.1.71139`.
 The installed ForeverDungeonJournal TOC declared interface `16001` and used
 nested Lua entries such as `Core\Bootstrap.lua`. ForeverProfit uses that path
-form for its core modules. Live loading of the M1 TOC is pending.
+form for its core modules. On 2026-11-28, the tester supplied screenshots of
+the following M1 response before and after `/reload` (chat wrapping removed):
+
+```text
+ForeverProfit loaded | version=1.60.1 | build=71139 | interface=16001 | lua=Lua 5.1 | require=nil | core=loaded
+```
+
+The `core=loaded` suffix confirms both core modules loaded before the command
+registered in each session.
 
 ## M1 standalone verification
 
