@@ -230,3 +230,24 @@ The reviewed normalizer accepted all 35,241 previously saved rows on Lua
 5.1.5 and identified 4,649 distinct item payloads.
 The readiness call reports readiness for throttled messages. Full
 replication's remaining server cooldown is still unknown to the adapter.
+
+### Stormwind live follow-up
+
+On 2026-11-28, a read-only scan at Auctioneer Jaxon in Stormwind City,
+Trade District, on build 71139 reported 273,060 rows. The 100,000-row cap
+stopped the read at 100,000. The addon retained 72,980 listings and reported
+`missing_item_link` for all 27,020 rejected indexes after rereading them.
+The other 173,060 indexes were outside the read cap. Coverage was partial
+and consistency was unknown. After `/reload`, the v2 validator accepted
+the saved scan, including the observed auctioneer and location. The legacy
+Booty Bay history remained available for comparison.
+
+The Booty Bay response arrived 1,011 seconds earlier and reported 42,616
+rows. Comparing the saved rows by exact item payload, purchase kind,
+quantity, buyout, minimum bid and current bid yielded 822 matches, with
+multiplicity limited by the smaller count for each tuple. The samples were
+taken at different times, both had partial coverage, and replication did
+not expose listing IDs. The count difference and tuple overlap therefore
+leave backend connectivity unknown. The Stormwind rejection breakdown
+describes this scan. The reason breakdown for the 7,375 Booty Bay
+rejections remains unavailable.
