@@ -13,7 +13,7 @@ The economic model and planner are pure Lua, independent of the game client. WoW
 
 First vertical slice: recommend profitable vendor crafting using observed purchase offers, known recipes, available inventory and vendor sell prices. Auction sales and demand prediction follow.
 
-Client API compatibility is unverified. No claim of optimality is permitted without an exact solver or a certified bound.
+The bootstrap loaded in Forever build 71139. Feature APIs still need verification. No claim of optimality is permitted without an exact solver or a certified bound.
 
 ## Bootstrap checks
 

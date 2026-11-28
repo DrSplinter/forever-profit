@@ -1,6 +1,7 @@
 # Client API evidence
 
-Live smoke test status: pending.
+Live smoke test status: addon loaded and responded in-game before and after `/reload`.
+AddOns list settings remain unconfirmed.
 
 ## Installed client evidence
 
@@ -13,10 +14,19 @@ Observed on 2026-11-28 in the local World of Warcraft installation.
 | TOCs for installed ForeverLootSparkles, ForeverDungeonJournal and ForeverBiS | All declare `## Interface: 16001`, used for the bootstrap TOC |
 | Installed ForeverDungeonJournal `Core/Journal.lua` | Uses `local ADDON_NAME, FDJ = ...` for loader arguments |
 
-The bootstrap checks the addon name and namespace passed by the TOC loader and
-uses Lua 5.1-compatible syntax. Client dialect, runtime interface number,
-loader argument behavior and availability of `require` remain pending live
-observation.
+## Live client evidence
+
+On 2026-11-28, a screenshot of the in-game response to `/foreverprofit`
+after `/reload` showed the following line (chat wrapping removed):
+
+```text
+ForeverProfit loaded | version=1.60.1 | build=71139 | interface=16001 | lua=Lua 5.1 | require=nil
+```
+
+The command registered successfully after the bootstrap checked that the TOC
+loader supplied the expected addon name and a namespace table. The runtime
+reported Lua 5.1 and a nil global `require`. The runtime interface matched
+the bootstrap TOC. The tester confirmed the same output before `/reload`.
 
 ## Live smoke checklist
 
