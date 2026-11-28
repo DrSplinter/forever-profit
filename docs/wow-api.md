@@ -124,3 +124,60 @@ The view included coverage, snapshot limits and refresh guidance with an
 empty plan. The Leatherworking plan included sales of already-owned items
 under the positive-profit cash tie-break. No recommended actions were
 executed and no Lua error was visible during the smoke test.
+
+## M4 auction replication
+
+The installed Forever executable reports `1.60.1.71139`. The Forever
+[generated auction contract](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/AuctionHouseDocumentation.lua)
+documents the full-house `C_AuctionHouse.ReplicateItems` request and the
+`REPLICATE_ITEM_LIST_UPDATE` event. It exposes the replicated row count,
+item links and row fields including stack quantity, minimum bid, buyout,
+current bid, auction status and item ID. The
+[item buy UI](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_AuctionHouseUI/Shared/Blizzard_AuctionHouseItemBuyFrame.lua)
+uses a listing's total buyout for selecting an individual auction.
+
+The addon requests replication only from the slash command with the auction
+house open. Its 15-minute interval is a local request limit. It does not
+measure the server's cooldown. There are no automatic retries. The adapter
+reads up to 100 rows per frame and stops on close, result replacement,
+timeout or the 100,000-row limit. The first live attempt in Booty Bay on
+build 71139 reported 41,467 rows. Another replication-list update arrived
+during the read. The initial implementation ended with 80 listings out of
+100 rows read. The revised adapter keeps reading across same-count updates
+and makes one bounded local read pass over unavailable rows after allowing the cache
+to fill. Complete means all reported rows were read and normalized
+successfully. A secure post-hook detects another addon's replication request
+through the public function and ends the scan as partial. Replication
+updates carry no request ID.
+
+After `/reload`, the initial partial result was present in the written
+SavedVariables. A second command during the local cooldown printed
+`ForeverProfit auction | wait 341 seconds`.
+
+After the cooldown, the revised adapter read all 42,616 rows in Booty Bay,
+saved 35,241 listings and marked the scan partial because 7,375 rows
+remained unavailable or unsupported. The written SavedVariables after
+`/reload` contained both observations, including 11,519 individually
+purchased listings and 23,722 commodity listings from the revised scan.
+`/foreverprofit auction history` reported `saved=2 | last=partial` and
+35,241 listings in Booty Bay after reload.
+
+The version 1 account-wide history keeps four scans. Each records the
+market scope, location, build, source, request timestamp, response timestamp
+when available, coverage and individual listings. The live client returned
+an empty realm name, so offer lookups fall back to the current character's
+opaque ID as their scope. Row indexes are positions within a scan.
+Identical listings at distinct positions retain their multiplicity.
+
+The offer lookup uses the newest scan in scope and requires an explicit
+maximum age. Price tiers count whole lots of the same size and buyout.
+A zero buyout denotes a bid-only listing. The adapter consults
+`GetItemKeyInfo` for the commodity flag. In the saved live scan, all 15,607
+positive-price commodity rows with quantity greater than one had a buyout
+evenly divisible by quantity. One Linen Cloth row contained 22 units for
+5,170 copper. This matches the total-buyout interpretation described by the
+[Forever Arbitrage addon](https://github.com/derek-etherton/Arbitrage#data-pipeline).
+Commodity tiers sum quantities at the exact per-unit price derived from
+the total buyout. Replaying the saved live scan through the final Lua 5.1
+normalizer accepted all 35,241 saved listings and found 138 Linen Cloth
+at 235 copper per unit. History carries no inferred sales.

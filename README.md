@@ -24,6 +24,7 @@ lua tests/smoke.lua
 lua tests/algebra.lua
 lua tests/snapshot.lua
 lua tests/planner.lua
+lua tests/auctions.lua
 ```
 
 Preview deployment to your client's existing AddOns directory, then run the same
@@ -45,3 +46,9 @@ Use `/foreverprofit plan` to show an ordered vendor plan in chat with profit,
 cash change, price coverage and search status. It uses the current snapshot
 and vendor liquidation prices. Run it again after the inventory, merchant
 or profession changes.
+
+With the auction house open, use `/foreverprofit auction scan` to request a
+read-only scan. Leave the window open until the addon reports completion or
+partial results. `/foreverprofit auction history` shows the latest saved scan.
+The addon keeps four scans across reloads and accepts at most one scan request
+every 15 minutes. Prices for indivisible lots are in copper for the whole lot.

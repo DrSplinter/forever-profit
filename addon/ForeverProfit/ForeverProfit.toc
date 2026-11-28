@@ -1,12 +1,15 @@
 ## Interface: 16001
 ## Title: ForeverProfit
 ## Notes: Vendor crafting recommendations
+## SavedVariables: ForeverProfitAuctionHistory
 
 Core\Resources.lua
 Core\Plans.lua
 Optimizer\Planner.lua
 Market\Snapshot.lua
+Market\Auctions.lua
 Wow\Capture.lua
 Wow\Session.lua
+Wow\AuctionScan.lua
 UI\Recommendation.lua
 Smoke.lua
