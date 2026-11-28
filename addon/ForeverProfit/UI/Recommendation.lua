@@ -29,7 +29,31 @@ local function label(snapshot, id)
     return description
 end
 
+local function displayCoverage(snapshot)
+    local counts = {}
+    for _, channel in ipairs({ "inventory", "buys", "recipes", "sells" }) do
+        local status = { known = 0, unknown = 0, stale = 0 }
+        for _, observation in pairs(snapshot.observations[channel]) do
+            status[observation.status] = status[observation.status] + 1
+        end
+        counts[#counts + 1] = string.format("%s %d/%d/%d",
+            channel, status.known, status.unknown, status.stale)
+    end
+    print("ForeverProfit | Known/unknown/stale | " .. table.concat(counts, " | "))
+    local assumed, capped = 0, 0
+    for _, recipe in pairs(snapshot.recipeLimits) do
+        if recipe.conservativeSingleCraft then assumed = assumed + 1 end
+        if recipe.snapshotCapApplied then capped = capped + 1 end
+    end
+    print(string.format("ForeverProfit | One-craft assumptions %d | Capped recipes %d |"
+        .. " Snapshot cap %.0f for recipes, unlimited buys and sales",
+        assumed, capped, snapshot.executionCap))
+    print("ForeverProfit | Uses current merchant offers and filtered recipes."
+        .. " Refresh the plan if inventory, prices or windows change before acting.")
+end
+
 local function display(snapshot, result)
+    displayCoverage(snapshot)
     if result.status == "invalid" then
         print("ForeverProfit planner unavailable (" .. result.diagnostics.reason .. ")")
         return

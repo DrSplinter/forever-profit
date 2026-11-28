@@ -38,6 +38,8 @@ A supplied linear liquidation/opportunity-cost price vector maps inventory chang
 
 Optimization accepts an economy, initial inventory, valuation and constraints. It maximizes profit among feasible plans whose final net changes are fully priced and returns an ordered plan, final state, profit, cash change, diagnostics and status. An unpriced intermediate change can be reversed by a later action, so continue exploring through such states. Report price coverage independently of solver status. Net balance alone does not establish feasibility.
 
+At equal positive profit, prefer the greater cash increase and then the shorter plan. With no positive-profit plan found, prefer the empty plan. Liquidating existing inventory at its own valuation alone yields zero profit.
+
 Exact optimality is relative to the supplied snapshot and its declared assumptions and constraints. Snapshot execution limits are distinct from solver work and depth limits. A solver must report the best valued plan found as feasible when it cuts off a feasible continuation or leaves the search unfinished. If some fully priced change cannot be scored in the supported exact integer range, it cannot certify optimality. The reference solver enumerates every feasible sequence in small economies. Finite action limits bound the search.
 
 ## Deferred extensions

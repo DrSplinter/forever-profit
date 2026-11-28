@@ -33,6 +33,7 @@ local function check(model, prices, expected, constraints)
     for _, result in ipairs({ reference, actual }) do
         assert(result.status == "optimal", result.diagnostics.reason)
         assert(result.profit == reference.profit and (expected == nil or result.profit == expected))
+        assert(result.cashChange == reference.cashChange)
         assert(#result.plan == #reference.plan)
         local initial = Plans.state(model.catalog, model.inventory, model.sharedRemaining)
         local final = assert(Plans.evaluate(model.catalog, initial, result.plan, constraints.timeBudget))
@@ -56,6 +57,16 @@ local unchanged = check(economy({ [b] = 17 }, { action("gift", {}, { money = 3 }
 assert(unchanged.cashChange == 3 and not unchanged.diagnostics.pricesComplete)
 local zero = check(economy({ [a] = 1 }, { sell }), { [a] = 0 }, 110)
 assert(zero.diagnostics.pricesComplete)
+local liquidation = check(economy({ [a] = 1 }, { sell }), { [a] = 110 }, 0)
+assert(#liquidation.plan == 0 and liquidation.cashChange == 0)
+
+local transform = action("craft", { [a] = 1 }, { [b] = 1 })
+local sellProduct = action("sell_product", { [b] = 1 }, { money = 10 })
+local neutral = action("extra", {}, {}, 2)
+local realized = check(economy({ [a] = 1 }, { transform, sellProduct, neutral }),
+    { [a] = 3, [b] = 10 }, 7)
+assert(realized.cashChange == 10 and #realized.plan == 2)
+assert(realized.plan[1] == "craft" and realized.plan[2] == "sell_product")
 
 local cheap = action("cheap", { [a] = 1 }, { [b] = 1 }, 2, 2, "station")
 local rich = action("rich", { [a] = 1 }, { [c] = 1 }, 2, 3, "station")
@@ -78,7 +89,7 @@ local model = economy({ money = 100 }, { buy, sell })
 local depthLimited = solve(model, {}, {}, { maxAttempts = 100, maxDepth = 1 })
 assert(depthLimited.status == "feasible" and depthLimited.diagnostics.reason == "depth_limit")
 assert(depthLimited.profit == 0 and #depthLimited.plan == 0)
-local attemptLimited = solve(model, {}, {}, { maxAttempts = 3, maxDepth = 20 })
+local attemptLimited = solve(model, {}, {}, { maxAttempts = 4, maxDepth = 20 })
 assert(attemptLimited.status == "feasible" and attemptLimited.diagnostics.reason == "attempt_limit")
 assert(attemptLimited.profit == 10 and #attemptLimited.plan == 2)
 assert(solve(economy({}, {}), {}, {}, { maxAttempts = 0, maxDepth = 0 }).status == "optimal")
@@ -135,6 +146,24 @@ local independent = economy({}, {
 local deduplicated = solve(independent, {}, {}, { maxAttempts = 64, maxDepth = 4 })
 assert(deduplicated.status == "optimal" and deduplicated.profit == 4)
 
+-- Deep combinations of low-value craft actions precede the profitable
+-- recipe in sorted order. The bounded solver should reach it and its sale.
+local wideActions = {}
+for index = 1, 48 do
+    wideActions[index] = action(string.format("craft:%03d", index), { [a] = 1 }, { [b] = 1 }, 3)
+end
+wideActions[49] = action("craft:999", { [a] = 1 }, { [c] = 1 })
+wideActions[50] = action("sell:999", { [c] = 1 }, { money = 25 })
+local wide = economy({ [a] = 20 }, wideActions)
+local widePrices = { [a] = 4, [b] = 1, [c] = 25 }
+local bounded = solve(wide, widePrices, {}, { maxAttempts = 110, maxDepth = 12 })
+assert(bounded.status == "feasible" and bounded.diagnostics.attempts == 110)
+assert(bounded.profit == 21 and bounded.cashChange == 25 and #bounded.plan == 2)
+assert(bounded.plan[1] == "craft:999" and bounded.plan[2] == "sell:999")
+widePrices[c] = nil
+local unpricedWide = solve(wide, widePrices, {}, { maxAttempts = 110, maxDepth = 12 })
+assert(unpricedWide.status == "feasible" and unpricedWide.profit == 21)
+
 -- Exercise the slash command and scheduler using the same TOC as the client.
 local lines, frames = {}, {}
 local ui, globals = loadAddon({
@@ -154,6 +183,13 @@ local merchant = economy({ money = 100 }, {
     action("sell:" .. a, { [a] = 1 }, { money = 110 }),
 })
 merchant.prices, merchant.recipeLimits = {}, {}
+merchant.executionCap = 100
+merchant.observations = {
+    inventory = { player = { status = "known" } },
+    buys = { expired = { status = "stale" } },
+    recipes = { unsupported = { status = "unknown" } },
+    sells = {},
+}
 ui.captureSnapshot = function() return merchant end
 globals.SlashCmdList.FOREVERPROFIT("plan")
 assert(#lines == 1 and lines[1]:find("Searching", 1, true))
@@ -161,9 +197,19 @@ local timer = frames[2]
 assert(timer.OnUpdate)
 timer:OnUpdate()
 assert(timer.OnUpdate == nil)
-assert(lines[2]:find("Optimal among valued plans", 1, true))
-assert(lines[2]:find("profit +10 copper | cash +10 copper", 1, true))
-assert(lines[3]:find("Unknown item prices 1", 1, true))
-assert(lines[4] == "1. Buy 1 x " .. a and lines[5] == "2. Sell 1 x " .. a)
+assert(lines[5]:find("Optimal among valued plans", 1, true))
+assert(lines[5]:find("profit +10 copper | cash +10 copper", 1, true))
+assert(lines[6]:find("Unknown item prices 1", 1, true))
+assert(lines[7] == "1. Buy 1 x " .. a and lines[8] == "2. Sell 1 x " .. a)
+
+lines = {}
+merchant.inventory = {}
+merchant.recipeLimits.example = { conservativeSingleCraft = true }
+globals.SlashCmdList.FOREVERPROFIT("plan")
+timer:OnUpdate()
+assert(lines[2]:find("buys 0/0/1 | recipes 0/1/0", 1, true))
+assert(lines[3]:find("One-craft assumptions 1", 1, true))
+assert(lines[4]:find("Refresh the plan", 1, true))
+assert(lines[7] == "ForeverProfit | No actions recommended")
 
 print("ForeverProfit planner tests passed (" .. _VERSION .. ")")

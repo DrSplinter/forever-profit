@@ -101,7 +101,8 @@ end
 function Snapshot.build(observations, now, maxAge, cap)
     assert(quantity(now) and quantity(maxAge) and positive(cap), "Invalid snapshot bounds")
     local result = {
-        at = now, catalog = {}, sharedRemaining = {}, prices = {}, observations = {}, recipeLimits = {},
+        at = now, executionCap = cap, catalog = {}, sharedRemaining = {},
+        prices = {}, observations = {}, recipeLimits = {},
     }
     for channel, convert in pairs(converters) do
         local records = {}

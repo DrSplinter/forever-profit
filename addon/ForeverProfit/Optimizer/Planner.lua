@@ -106,7 +106,7 @@ local function finish(problem, best, reason, attempts)
         plan = orderedPlan(best),
         final = best.state,
         profit = best.profit,
-        cashChange = (best.state.inventory[money] or 0) - (problem.initial.inventory[money] or 0),
+        cashChange = best.cashChange,
         diagnostics = {
             reason = reason,
             attempts = attempts,
@@ -117,17 +117,51 @@ local function finish(problem, best, reason, attempts)
 end
 
 local function root(problem)
-    return { state = problem.initial, depth = 0, profit = 0 }
+    return { state = problem.initial, depth = 0, profit = 0, cashChange = 0 }
 end
 
 local function child(problem, parent, id, state)
     local value, reason = profit(problem.initial.inventory, state.inventory, problem.prices)
-    return { state = state, parent = parent, id = id, depth = parent.depth + 1, profit = value }, reason
+    return {
+        state = state, parent = parent, id = id, depth = parent.depth + 1, profit = value,
+        cashChange = (state.inventory[money] or 0) - (problem.initial.inventory[money] or 0),
+    }, reason
 end
 
 local function better(candidate, best)
-    return candidate.profit ~= nil and (candidate.profit > best.profit
-        or (candidate.profit == best.profit and candidate.depth < best.depth))
+    return candidate.profit ~= nil and candidate.profit > 0
+        and (candidate.profit > best.profit
+            or (candidate.profit == best.profit and (candidate.cashChange > best.cashChange
+                or (candidate.cashChange == best.cashChange and candidate.depth < best.depth))))
+end
+
+-- Unknown-valued prefixes may enable a profitable continuation.
+local function branchClass(candidate)
+    if candidate.profit == nil then return 2 end
+    return candidate.profit > 0 and 3 or 1
+end
+
+local function promisingFirst(a, b)
+    local left, right = branchClass(a), branchClass(b)
+    if left ~= right then return left > right end
+    if a.profit ~= b.profit then return a.profit > b.profit end
+    if a.cashChange ~= b.cashChange then return a.cashChange > b.cashChange end
+    return a.id < b.id
+end
+
+local function scheduleChildren(frame)
+    local stack = frame.previous
+    local children = {}
+    local entry = frame.children
+    while entry do
+        children[#children + 1] = entry.node
+        entry = entry.previous
+    end
+    table.sort(children, promisingFirst)
+    for index = #children, 1, -1 do
+        stack = { node = children[index], nextAction = 1, previous = stack }
+    end
+    return stack
 end
 
 local function missingInventory()
@@ -195,7 +229,7 @@ function Planner.advance(search, work)
     while stack do
         local id = problem.ids[stack.nextAction]
         if not id then
-            stack = stack.previous
+            stack = scheduleChildren(stack)
         elseif attempts == limits.maxAttempts then
             return nil, finish(problem, best, "attempt_limit", attempts)
         elseif work == 0 then
@@ -206,7 +240,10 @@ function Planner.advance(search, work)
             }
         else
             local node = stack.node
-            stack = { node = node, nextAction = stack.nextAction + 1, previous = stack.previous }
+            stack = {
+                node = node, nextAction = stack.nextAction + 1,
+                previous = stack.previous, children = stack.children,
+            }
             attempts, work = attempts + 1, work - 1
             local state = extend(problem, node.state, id)
             if state then
@@ -219,7 +256,7 @@ function Planner.advance(search, work)
                         local candidate, failure = child(problem, node, id, state)
                         if failure == "valuation_overflow" then reason = reason or failure end
                         if better(candidate, best) then best = candidate end
-                        stack = { node = candidate, nextAction = 1, previous = stack }
+                        stack.children = { node = candidate, previous = stack.children }
                     end
                 end
             end

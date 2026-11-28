@@ -100,8 +100,12 @@ capacities. Constraints may specify an integer millisecond time budget.
 Both planners use Plans.evaluate for each transition. For a fixed initial
 state, identical remaining action counts imply identical inventory, shared
 capacity, elapsed time and plan length for feasible prefixes. The bounded
-planner explores each such state once. Both prefer fewer actions at equal
-profit and visit action IDs in sorted order. Scoring guards each term and
+planner explores each such state once. The bounded planner scans sibling
+transitions before descending, so deeper branches cannot consume the budget
+before their siblings are tried. It explores profitable children first,
+then unpriced children, then children with zero or negative profit. Ordering
+within each group is deterministic. Both planners break ties in positive
+profit by greater cash change, then shorter plan length. Scoring guards each term and
 the final sum against overflow in Lua 5.1's exact integer range.
 
 The chat view attempts up to 48 transitions per frame, 4,096 in total, and
