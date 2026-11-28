@@ -2,4 +2,6 @@
 ## Title: ForeverProfit
 ## Notes: Client compatibility smoke addon
 
+Core\Resources.lua
+Core\Plans.lua
 Smoke.lua

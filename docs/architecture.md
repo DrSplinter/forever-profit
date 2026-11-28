@@ -12,3 +12,36 @@ Functional core, imperative shell.
 - scripts: local deployment with explicit target directory and no destructive defaults.
 
 The shell obtains a snapshot, calls a pure planner and renders its result. Revalidate against fresh state before each user-approved action; prices and availability may change. Avoid blocking the game UI: later bounded search can yield through a shell-controlled scheduler with explicit continuation state. No claim of tested game integration until a live smoke test. Choose module loading and test runtime after checking client Lua compatibility; standalone require may not exist in WoW.
+
+## Core modules
+
+The core lives in `addon/ForeverProfit/Core`. The TOC loads `Resources` before
+`Plans` and both publish their functions in the addon namespace. Standalone
+tests load that same TOC and source in a fresh Lua 5.1 environment.
+
+- `Resources.money` and `Resources.item(id)` supply the string keys for
+  copper and positive integer item IDs. Pass plain maps to `Resources.vector`
+  to validate quantities and remove explicit zeros. `add`, `leq`, and
+  `subtract` take validated vectors. Quantities and counts are limited to
+  2^53 − 1. Addition reports overflow and subtraction reports insufficient
+  inventory.
+- `Plans.action({ id, input, output, limit, duration, sharedCapacity })`
+  validates a definition and copies its vectors. Use nonempty string IDs.
+  Pass a catalog keyed by action ID and containing these validated actions to
+  `Plans.state(catalog, inventory, sharedRemaining)`. State initializes the
+  per-action limits and elapsed time. Supply an explicit count, including
+  zero, for each referenced shared capacity. Snapshot provenance travels with
+  the economy that supplies the catalog and is not needed to execute it.
+- Plans are dense arrays of action IDs. `identity()`, `["then"](first, second)`,
+  and `["repeat"](plan, times)` return new arrays. `evaluate(catalog, state,
+  plan, timeBudget)` returns the final state or `nil, reason, step`, where
+  `step` is the one-based index of the first failing action. If the initial
+  state already exceeds the budget, evaluation returns `nil, "time_limit"`
+  without an action index. `duration`, `state.elapsed`, and the optional
+  `timeBudget` use integer milliseconds in the range 0 to 2^53 − 1. The budget
+  applies to accumulated time across evaluations. Resume with the returned
+  state and the same catalog. Constructors and plan operations raise an error
+  on malformed arguments.
+
+Treat all core values as immutable, including values shared between the input
+and result of an empty evaluation.
