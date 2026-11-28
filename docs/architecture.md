@@ -35,12 +35,13 @@ tests load that same TOC and source in a fresh Lua 5.1 environment.
 - Plans are dense arrays of action IDs. `identity()`, `["then"](first, second)`,
   and `["repeat"](plan, times)` return new arrays. `evaluate(catalog, state,
   plan, timeBudget)` returns the final state or `nil, reason, step`, where
-  `step` is the one-based index of the first failing action. The optional
-  budget bounds accumulated duration across successive evaluations. Durations
-  and budgets are finite, nonnegative Lua numbers. Addition and comparison
-  use Lua 5.1 numeric precision, including rounding of fractional values.
-  Resume with the returned state and the same catalog. Constructors and
-  plan operations raise an error on malformed arguments.
+  `step` is the one-based index of the first failing action. If the initial
+  state already exceeds the budget, evaluation returns `nil, "time_limit"`
+  without an action index. `duration`, `state.elapsed`, and the optional
+  `timeBudget` use integer milliseconds in the range 0 to 2^53 − 1. The budget
+  applies to accumulated time across evaluations. Resume with the returned
+  state and the same catalog. Constructors and plan operations raise an error
+  on malformed arguments.
 
 Treat all core values as immutable, including values shared between the input
 and result of an empty evaluation.

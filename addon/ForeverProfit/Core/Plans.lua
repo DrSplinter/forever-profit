@@ -7,15 +7,11 @@ local function isId(value)
     return type(value) == "string" and value ~= ""
 end
 
-local function isDuration(value)
-    return type(value) == "number" and value >= 0 and value < math.huge
-end
-
 function Plans.action(definition)
     assert(type(definition) == "table", "Expected an action definition")
     assert(isId(definition.id), "Invalid action ID")
     assert(Resources.isQuantity(definition.limit), "Invalid action limit")
-    assert(isDuration(definition.duration), "Invalid action duration")
+    assert(Resources.isQuantity(definition.duration), "Invalid action duration in milliseconds")
     assert(definition.sharedCapacity == nil or isId(definition.sharedCapacity),
         "Invalid shared capacity ID")
     return {
@@ -103,12 +99,17 @@ local function copy(values)
 end
 
 function Plans.evaluate(catalog, state, plan, timeBudget)
-    assert(timeBudget == nil or isDuration(timeBudget), "Invalid time budget")
+    assert(timeBudget == nil or Resources.isQuantity(timeBudget),
+        "Invalid time budget in milliseconds")
+    local elapsed = state.elapsed
+    assert(Resources.isQuantity(elapsed), "Invalid elapsed time in milliseconds")
+    if timeBudget and elapsed > timeBudget then
+        return nil, "time_limit"
+    end
     local length = planLength(plan)
     local inventory = state.inventory
     local actions = copy(state.actionRemaining)
     local shared = copy(state.sharedRemaining)
-    local elapsed = state.elapsed
 
     for index = 1, length do
         local id = plan[index]
@@ -128,13 +129,13 @@ function Plans.evaluate(catalog, state, plan, timeBudget)
         if not nextInventory then
             return nil, reason, index
         end
-        elapsed = elapsed + action.duration
-        if timeBudget and elapsed > timeBudget then
+        if timeBudget and action.duration > timeBudget - elapsed then
             return nil, "time_limit", index
         end
-        if not isDuration(elapsed) then
+        if action.duration > Resources.maxInteger - elapsed then
             return nil, "duration_overflow", index
         end
+        elapsed = elapsed + action.duration
         inventory, reason = Resources.add(nextInventory, action.output)
         if not inventory then
             return nil, reason, index

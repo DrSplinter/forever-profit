@@ -16,5 +16,5 @@ assert(namespace.Resources and namespace.Plans, "Missing core modules")
 assert(environment.SLASH_FOREVERPROFIT1 == "/foreverprofit")
 environment.SlashCmdList.FOREVERPROFIT()
 assert(output == "ForeverProfit loaded | version=test-version | build=test-build"
-    .. " | interface=12345 | lua=" .. _VERSION .. " | require=nil", output)
+    .. " | interface=12345 | lua=" .. _VERSION .. " | require=nil | core=loaded", output)
 print("ForeverProfit standalone smoke test passed (" .. _VERSION .. ")")

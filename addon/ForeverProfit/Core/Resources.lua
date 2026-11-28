@@ -3,6 +3,7 @@ local Resources = {}
 namespace.Resources = Resources
 
 local maxInteger = 9007199254740991
+Resources.maxInteger = maxInteger
 Resources.money = "money"
 
 function Resources.isQuantity(value)

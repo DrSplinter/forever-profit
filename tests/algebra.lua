@@ -66,13 +66,16 @@ failure("insufficient_inventory", nil, R.subtract({}, { [money] = 1 }))
 for _, invalid in ipairs({ -1, 0.5, max + 1, math.huge, 0/0, "1" }) do
     assert(not pcall(R.vector, { [money] = invalid }))
     assert(not pcall(action, "a", {}, {}, invalid, 0))
+    assert(not pcall(action, "a", {}, {}, 1, invalid))
+    assert(not pcall(P.evaluate, {}, P.state({}, {}, {}), P.identity(), invalid))
+    local state = P.state({}, {}, {})
+    state.elapsed = invalid
+    assert(not pcall(P.evaluate, {}, state, P.identity()))
     assert(not pcall(P["repeat"], { "a" }, invalid))
 end
 assert(not pcall(R.vector, { ["item:01"] = 1 }))
 assert(not pcall(R.item, 0))
 assert(not pcall(action, "", {}, {}, 1, 0))
-assert(not pcall(action, "a", {}, {}, 1, -1))
-assert(not pcall(action, "a", {}, {}, 1, math.huge))
 assert(not pcall(action, "a", {}, {}, 1, 0, false))
 assert(not pcall(P["then"], { [2] = "buy" }, {}))
 equal(repeatPlan({}, max), P.identity())
@@ -80,11 +83,11 @@ equal(repeatPlan({}, max), P.identity())
 local cost = { [money] = 100 }
 local goods = { [ore] = 1 }
 local catalog = {
-    buy = action("buy", cost, goods, 7, 0.5, "vendor"),
-    alternate = action("alternate", cost, goods, 7, 0.5, "vendor"),
-    craft = action("craft", { [ore] = 1 }, { [bar] = 1 }, 7, 1),
-    sell = action("sell", { [ore] = 1 }, { [money] = 110 }, 7, 0.5),
-    sellBar = action("sellBar", { [bar] = 1 }, { [money] = 115 }, 7, 0.5),
+    buy = action("buy", cost, goods, 7, 500, "vendor"),
+    alternate = action("alternate", cost, goods, 7, 500, "vendor"),
+    craft = action("craft", { [ore] = 1 }, { [bar] = 1 }, 7, 1000),
+    sell = action("sell", { [ore] = 1 }, { [money] = 110 }, 7, 500),
+    sellBar = action("sellBar", { [bar] = 1 }, { [money] = 115 }, 7, 500),
 }
 assert(catalog.buy.input ~= cost and catalog.buy.output ~= goods)
 assert(not pcall(P.state, catalog, {}, {}))
@@ -98,22 +101,27 @@ equal(P.evaluate(catalog, start, P.identity(), 0), start)
 failure("insufficient_inventory", 1,
     P.evaluate(catalog, P.state(catalog, {}, capacity), plan))
 failure("shared_capacity", 2, P.evaluate(catalog, start, { "buy", "alternate" }))
-failure("time_limit", 2, P.evaluate(catalog, start, plan, 0.5))
+failure("time_limit", 2, P.evaluate(catalog, start, plan, 999))
 failure("unknown_action", 2, P.evaluate(catalog, start, { "buy", "missing" }))
-local ended = assert(P.evaluate(catalog, start, plan, 1))
+local ended = assert(P.evaluate(catalog, start, plan, 1000))
 equal(ended, {
     inventory = { [money] = 210 },
     actionRemaining = { buy = 6, alternate = 7, craft = 7, sell = 6, sellBar = 7 },
     sharedRemaining = { vendor = 0 },
-    elapsed = 1,
+    elapsed = 1000,
 })
+equal(P.evaluate(catalog, ended, P.identity(), 1000), ended)
+equal(P.evaluate(catalog, ended, P.identity(), 1001), ended)
+equal(P.evaluate(catalog, ended, P.identity()), ended)
+failure("time_limit", nil, P.evaluate(catalog, ended, P.identity(), 999))
+failure("time_limit", nil, P.evaluate(catalog, ended, { "missing" }, 999))
 equal(start, P.state(catalog, { [money] = 200 }, { vendor = 1 }))
 equal(inventory, { [money] = 200 })
 equal(capacity, { vendor = 1 })
 equal(plan, { "buy", "sell" })
 equal(cost, { [money] = 100 })
 equal(goods, { [ore] = 1 })
-equal(catalog.buy, action("buy", cost, goods, 7, 0.5, "vendor"))
+equal(catalog.buy, action("buy", cost, goods, 7, 500, "vendor"))
 
 local outputOnly = { grant = action("grant", {}, { [money] = 1 }, 1, 0) }
 failure("action_limit", 2, P.evaluate(outputOnly,
@@ -123,37 +131,44 @@ failure("quantity_overflow", 1, P.evaluate(outputOnly,
 local exchange = { keep = action("keep", { [money] = 1 }, { [money] = 1 }, 1, 0) }
 equal(assert(P.evaluate(exchange, P.state(exchange, { [money] = max }, {}),
     { "keep" })).inventory, { [money] = max })
-local slow = { wait = action("wait", {}, {}, 2, 1e308) }
-failure("duration_overflow", 2,
-    P.evaluate(slow, P.state(slow, {}, {}), { "wait", "wait" }))
-local fractional = {
-    first = action("first", {}, {}, 1, 0.1),
-    second = action("second", {}, {}, 1, 0.2),
+local timed = {
+    first = action("first", {}, {}, 1, 100),
+    second = action("second", {}, {}, 1, 200),
+    maximum = action("maximum", {}, {}, 1, max - 100),
+    extra = action("extra", {}, {}, 1, 1),
 }
-local fractionalStart = P.state(fractional, {}, {})
-failure("time_limit", 2,
-    P.evaluate(fractional, fractionalStart, { "first", "second" }, 0.3))
-equal(assert(P.evaluate(fractional, fractionalStart, { "first", "second" },
-    0.1 + 0.2)).elapsed, 0.1 + 0.2)
+local timedStart = P.state(timed, {}, {})
+local timedPlan = { "first", "second" }
+equal(assert(P.evaluate(timed, timedStart, timedPlan, 300)).elapsed, 300)
+failure("time_limit", 2, P.evaluate(timed, timedStart, timedPlan, 299))
+local maxState = assert(P.evaluate(timed, timedStart, { "first", "maximum" }, max))
+equal(maxState.elapsed, max)
+failure("duration_overflow", 1, P.evaluate(timed, maxState, { "extra" }))
+failure("time_limit", 1, P.evaluate(timed, maxState, { "extra" }, max))
 
 for seed = 0, 63 do
     local lots = seed % 7 + 1
     local copper = 100 + seed
     local extraOre = seed % 3
     local craftLot = { "buy", "craft", "sellBar" }
+    local budget = lots * 2000
     local state = P.state(catalog, { [money] = copper, [ore] = extraOre }, { vendor = lots })
-    local first = assert(P.evaluate(catalog, state, craftLot, lots * 2))
-    local composed = assert(P.evaluate(catalog, first, repeatPlan(craftLot, lots - 1), lots * 2))
-    local fullPlan = repeatPlan(craftLot, lots)
-    local final = assert(P.evaluate(catalog, state, fullPlan, lots * 2))
+    local split = seed % (lots + 1)
+    local prefix = repeatPlan(craftLot, split)
+    local suffix = repeatPlan(craftLot, lots - split)
+    local first = assert(P.evaluate(catalog, state, prefix, budget))
+    equal(P.evaluate(catalog, first, P.identity(), budget), first)
+    local composed = assert(P.evaluate(catalog, first, suffix, budget))
+    local fullPlan = thenPlan(prefix, suffix)
+    local final = assert(P.evaluate(catalog, state, fullPlan, budget))
     equal(final, composed)
     equal(final.inventory, R.vector({ [money] = copper + 15 * lots, [ore] = extraOre }))
     equal(final.sharedRemaining, { vendor = 0 })
     equal(final.actionRemaining, {
         buy = 7 - lots, alternate = 7, craft = 7 - lots, sell = 7, sellBar = 7 - lots,
     })
-    equal(final.elapsed, lots * 2)
-    failure("time_limit", #fullPlan, P.evaluate(catalog, state, fullPlan, lots * 2 - 0.25))
+    equal(final.elapsed, budget)
+    failure("time_limit", #fullPlan, P.evaluate(catalog, state, fullPlan, budget - 1))
 end
 
 print("ForeverProfit algebra tests passed (" .. _VERSION .. ")")
