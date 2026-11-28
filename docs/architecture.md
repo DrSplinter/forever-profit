@@ -45,3 +45,45 @@ tests load that same TOC and source in a fresh Lua 5.1 environment.
 
 Treat all core values as immutable, including values shared between the input
 and result of an empty evaluation.
+
+## Economy snapshots
+
+`Wow/Capture.lua` reads the APIs supplied by `Wow/Session.lua`. The session
+supplies timestamps (whole seconds on the client clock), tracks open windows,
+and refreshes inventory and sell prices at snapshot time.
+`Market/Snapshot.lua` builds an economy from observation maps, an explicit
+current time, a maximum age and a finite execution bound. The resulting
+`catalog`, `inventory` and `sharedRemaining` use the existing Plans contract.
+The caller can use `prices` as the item portion of a vendor liquidation
+valuation. Each observation retains its source, timestamp, data and status.
+Missing inventory yields no inventory vector. A known price of zero stays in
+the price map and yields no sale action.
+
+- The inventory observation uses the key `player` and each sell observation
+  uses its item resource key. Multiple current records claiming the same
+  inventory or item are all marked `conflicting_observations` and yield no
+  inventory, price or action for that key. A sole current record under an
+  alias is unknown. Stale records retain their provenance.
+- Inventory covers carried bags, the supported reagent bag and player copper.
+- Offers consume the copper price for one whole lot. Unlimited lots and
+  individual sales use a bound of 100
+  executions. Merchant trades are modeled with zero action duration. Finite
+  stock for a single-item lot gives its exact execution limit. For finite
+  multi-item lots with positive stock, the reported stock is retained and
+  capacity remains unknown until its unit is confirmed. Offers of the same
+  item in multiple rows are excluded when their stock relationship is unknown.
+- Recipes come from the client's current profession filter and expire 60
+  seconds after capture. Supported recipes have a fixed item output,
+  complete arrays of fixed basic item reagents and no reported extra
+  requirements. The duration uses the spell cast time rounded up to integer
+  milliseconds. A positive reported charge count bounds craft executions,
+  subject to the snapshot cap. One execution is a conservative snapshot
+  policy when a supported recipe has no positive reported count and no
+  active cooldown restriction. It gives no evidence of the recipe's actual
+  repeatability. M3 needs to distinguish verified repeatability, unknown
+  cooldown or charge data, and the chosen planning bounds.
+- Sell prices come from client item data for carried items and items referenced
+  by observed recipes or offers. Sales assume access to a suitable merchant.
+  Merchant close immediately removes its buy actions from subsequent
+  snapshots. A snapshot cannot guarantee a complete buy–craft–sell plan
+  across windows with those independent availability and freshness limits.

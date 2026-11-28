@@ -4,4 +4,7 @@
 
 Core\Resources.lua
 Core\Plans.lua
+Market\Snapshot.lua
+Wow\Capture.lua
+Wow\Session.lua
 Smoke.lua

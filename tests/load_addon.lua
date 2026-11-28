@@ -4,6 +4,7 @@ return function(globals)
     local environment = {
         _VERSION = _VERSION,
         assert = assert,
+        ipairs = ipairs,
         math = math,
         pairs = pairs,
         string = string,
