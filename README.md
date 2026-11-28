@@ -23,6 +23,7 @@ From the repository root, run the standalone tests with Lua 5.1 on your PATH:
 lua tests/smoke.lua
 lua tests/algebra.lua
 lua tests/snapshot.lua
+lua tests/planner.lua
 ```
 
 Preview deployment to your client's existing AddOns directory, then run the same
@@ -39,3 +40,8 @@ client compatibility.
 Use `/foreverprofit snapshot` to inspect the current capture. Open a merchant
 to capture purchase lots and open a crafting profession to capture its filtered
 list of learned recipes. The command reports known, unknown and stale observations.
+
+Use `/foreverprofit plan` to show an ordered vendor plan in chat with profit,
+cash change, price coverage and search status. It uses the current snapshot
+and vendor liquidation prices. Run it again after the inventory, merchant
+or profession changes.

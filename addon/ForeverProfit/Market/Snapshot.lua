@@ -74,6 +74,13 @@ local function recipe(result, value, id, cap)
         return false
     end
     addAction(result, "craft:" .. id, input, { [key] = value.count }, math.min(cap, value.limit), value.durationMs)
+    result.recipeLimits["craft:" .. id] = {
+        reportedCharges = value.reportedCharges,
+        reportedCooldown = value.reportedCooldown,
+        reportedDaily = value.reportedDaily,
+        conservativeSingleCraft = not positive(value.reportedCharges) and value.limit == 1,
+        snapshotCapApplied = cap < value.limit,
+    }
     return true
 end
 
@@ -94,7 +101,7 @@ end
 function Snapshot.build(observations, now, maxAge, cap)
     assert(quantity(now) and quantity(maxAge) and positive(cap), "Invalid snapshot bounds")
     local result = {
-        at = now, catalog = {}, sharedRemaining = {}, prices = {}, observations = {},
+        at = now, catalog = {}, sharedRemaining = {}, prices = {}, observations = {}, recipeLimits = {},
     }
     for channel, convert in pairs(converters) do
         local records = {}

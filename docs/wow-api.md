@@ -99,3 +99,11 @@ running `/reload`, the command reported one known inventory and 40 known
 sell prices with both windows closed. These checks used read-only capture.
 Finite stock units for multi-item lots still require confirmation. Auction,
 SavedVariables and transaction APIs are outside M2.
+
+## M3 recommendation scheduling
+
+The installed Forever executable reports `1.60.1.71139`. The installed
+ForeverLootSparkles addon uses `Frame:SetScript("OnUpdate", callback)` in
+`ForeverLootSparkles.lua`. ForeverProfit uses the same frame callback pattern
+to advance the planner and removes the handler when search completes. Item
+names use the existing `C_Item.GetItemInfo` call, with an item ID fallback.

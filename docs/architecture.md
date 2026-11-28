@@ -11,7 +11,7 @@ Functional core, imperative shell.
 - tests: standalone Lua unit, generated law, oracle comparison and adapter fixtures.
 - scripts: local deployment with explicit target directory and no destructive defaults.
 
-The shell obtains a snapshot, calls a pure planner and renders its result. Revalidate against fresh state before each user-approved action; prices and availability may change. Avoid blocking the game UI: later bounded search can yield through a shell-controlled scheduler with explicit continuation state. No claim of tested game integration until a live smoke test. Choose module loading and test runtime after checking client Lua compatibility; standalone require may not exist in WoW.
+The shell obtains a snapshot, calls a pure planner and renders its result. Revalidate against fresh state before each user-approved action; prices and availability may change. The recommendation command resumes a bounded search from the frame's OnUpdate handler. Standalone tests load the exact TOC without relying on require.
 
 ## Core modules
 
@@ -80,10 +80,32 @@ the price map and yields no sale action.
   subject to the snapshot cap. One execution is a conservative snapshot
   policy when a supported recipe has no positive reported count and no
   active cooldown restriction. It gives no evidence of the recipe's actual
-  repeatability. M3 needs to distinguish verified repeatability, unknown
-  cooldown or charge data, and the chosen planning bounds.
+  repeatability. The snapshot retains the reported cooldown, daily flag and
+  charge count separately from the one-craft assumption and the snapshot cap.
 - Sell prices come from client item data for carried items and items referenced
   by observed recipes or offers. Sales assume access to a suitable merchant.
   Merchant close immediately removes its buy actions from subsequent
   snapshots. A snapshot cannot guarantee a complete buy–craft–sell plan
   across windows with those independent availability and freshness limits.
+
+## Planner
+
+`Planner.reference(economy, prices, constraints)` enumerates small economies.
+`Planner.start(economy, prices, constraints, limits)` returns an immutable
+continuation, or nil and an invalid result when inventory is missing.
+`Planner.advance(continuation, work)` returns a new continuation or nil and
+the completed result. Inputs use the snapshot's catalog, inventory and shared
+capacities. Constraints may specify an integer millisecond time budget.
+
+Both planners use Plans.evaluate for each transition. For a fixed initial
+state, identical remaining action counts imply identical inventory, shared
+capacity, elapsed time and plan length for feasible prefixes. The bounded
+planner explores each such state once. Both prefer fewer actions at equal
+profit and visit action IDs in sorted order. Scoring guards each term and
+the final sum against overflow in Lua 5.1's exact integer range.
+
+The chat view attempts up to 48 transitions per frame, 4,096 in total, and
+searches up to 12 actions deep. These search limits do not affect the action
+limits recorded in the snapshot. “Optimal” applies to fully priced net
+changes in that snapshot. Price coverage checks items in the initial
+inventory and the nonzero-limit catalog, including unreachable actions.
