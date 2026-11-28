@@ -50,5 +50,7 @@ or profession changes.
 With the auction house open, use `/foreverprofit auction scan` to request a
 read-only scan. Leave the window open until the addon reports completion or
 partial results. `/foreverprofit auction history` shows the latest saved scan.
-The addon keeps four scans across reloads and accepts at most one scan request
-every 15 minutes. Prices for indivisible lots are in copper for the whole lot.
+The report includes row coverage, consistency, the observed auctioneer when
+available, and counts by rejection reason. The addon keeps four current-format
+scans across reloads and accepts at most one local request every 15 minutes.
+Prices for indivisible lots are in copper for the whole lot.

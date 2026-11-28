@@ -162,11 +162,11 @@ purchased listings and 23,722 commodity listings from the revised scan.
 `/foreverprofit auction history` reported `saved=2 | last=partial` and
 35,241 listings in Booty Bay after reload.
 
-The version 1 account-wide history keeps four scans. Each records the
+The original version 1 account-wide history kept four scans. Each recorded the
 market scope, location, build, source, request timestamp, response timestamp
 when available, coverage and individual listings. The live client returned
-an empty realm name, so offer lookups fall back to the current character's
-opaque ID as their scope. Row indexes are positions within a scan.
+an empty realm name, so version 1 fell back to the current character's
+opaque ID as its scope. Row indexes are positions within a scan.
 Identical listings at distinct positions retain their multiplicity.
 
 The offer lookup uses the newest scan in scope and requires an explicit
@@ -181,3 +181,52 @@ Commodity tiers sum quantities at the exact per-unit price derived from
 the total buyout. Replaying the saved live scan through the final Lua 5.1
 normalizer accepted all 35,241 saved listings and found 138 Linen Cloth
 at 235 copper per unit. History carries no inferred sales.
+
+### PR #11 review follow-up
+
+**Market connectivity is unknown.** The generated Forever auction contract
+does not expose a backend market ID with the replication response.
+Blizzard's [Forever ruleset announcement](https://worldofwarcraft.blizzard.com/en-us/news/24302070)
+explains where characters can group. The successful in-game evidence above
+comes from one auctioneer in Booty Bay and cannot establish connectivity
+between auctioneers, factions, rulesets, or regions. Public forum reports
+about market connectivity do not establish the mapping from the in-game
+auctioneer to a backend market.
+
+Version 2 scopes lookups to the observed auction interaction using the
+player and auctioneer unit GUIDs as opaque identifiers, the auctioneer name,
+zone, and minimap location. It takes these fields from the open interaction,
+with no target fallback. A missing field leaves scope unknown and the scan
+available for diagnostics only. Different observed venue contexts do not
+share price lookups. Outside the auction interface, a caller must supply an
+explicit matching scope. A scope might change if the client changes the
+reported name, location, or auctioneer GUID.
+
+Item lookup and tier grouping use the full observed item payload, retaining
+variant information instead of pooling by base ID. Distinct payloads remain
+distinct even if some fields turn out to be UI context. Missing or unsupported
+payloads are counted as rejections.
+
+**Coverage and consistency are independent.** Complete coverage means every
+reported index was read and normalized. There is no exposed replication
+request ID, immutable snapshot ID, or generation counter. Same-count list
+updates might refresh the cache or replace results without detection, so
+consistency and request attribution remain unknown even with full coverage.
+An observed replacement or competing request invalidates the result for
+price lookups. Rows and rejections remain available for diagnostics. The
+module exposes price observations and does not certify executable stock.
+
+Version 2 validates scan IDs, provenance, timestamps, counts, row payloads,
+rejection indexes, and coverage and consistency invariants before exposing
+stored scans. It keeps the last four scans under
+`ForeverProfitAuctionHistoryV2`. Version 1 remains in its original
+SavedVariables field. Its broader scope cannot establish which venue
+provided a quote. Invalid or unsupported version 2 data stays untouched.
+
+The history report counts each rejected index under its last observed
+reason after one local reread. The pre-review 7,375 rejected rows are known
+only as an aggregate because version 1 did not record their reasons.
+The reviewed normalizer accepted all 35,241 previously saved rows on Lua
+5.1.5 and identified 4,649 distinct item payloads.
+The readiness call reports readiness for throttled messages. Full
+replication's remaining server cooldown is still unknown to the adapter.

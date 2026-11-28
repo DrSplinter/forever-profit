@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: ForeverProfit
 ## Notes: Vendor crafting recommendations
-## SavedVariables: ForeverProfitAuctionHistory
+## SavedVariables: ForeverProfitAuctionHistory, ForeverProfitAuctionHistoryV2
 
 Core\Resources.lua
 Core\Plans.lua
