@@ -1,0 +1,5 @@
+## Interface: 16001
+## Title: ForeverProfit
+## Notes: Client compatibility smoke addon
+
+Smoke.lua

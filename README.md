@@ -13,4 +13,23 @@ The economic model and planner are pure Lua, independent of the game client. WoW
 
 First vertical slice: recommend profitable vendor crafting using observed purchase offers, known recipes, available inventory and vendor sell prices. Auction sales and demand prediction follow.
 
-Client API compatibility is unverified. No claim of optimality is permitted without an exact solver or a certified bound.
+The bootstrap loaded in Forever build 71139. Feature APIs still need verification. No claim of optimality is permitted without an exact solver or a certified bound.
+
+## Bootstrap checks
+
+From the repository root, run the standalone smoke test with Lua 5.1 on your PATH:
+
+```powershell
+lua tests/smoke.lua
+```
+
+Preview deployment to your client's existing AddOns directory, then run the same
+command without `-WhatIf` to install into a new `ForeverProfit` directory.
+Deployment refuses to replace a previous installation.
+
+```powershell
+.\scripts\deploy.ps1 -AddOnsPath 'C:\Path\To\World of Warcraft\_forever_\Interface\AddOns' -WhatIf
+```
+
+Follow the [live smoke checklist](docs/wow-api.md#live-smoke-checklist) to verify
+client compatibility.
