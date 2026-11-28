@@ -79,6 +79,17 @@ end
 
 local converters = { inventory = inventory, buys = buy, sells = sell, recipes = recipe }
 
+local canonicalKey = {
+    inventory = function() return "player" end,
+    sells = function(value) return item(value.item) end,
+}
+
+local function freshness(observation, now, maxAge)
+    if not quantity(observation.at) or observation.at > now then return "unknown" end
+    if observation.closed or now - observation.at > maxAge then return "stale" end
+    return "current"
+end
+
 -- Each channel is keyed by stable observation ID. Values are immutable inputs.
 function Snapshot.build(observations, now, maxAge, cap)
     assert(quantity(now) and quantity(maxAge) and positive(cap), "Invalid snapshot bounds")
@@ -88,18 +99,37 @@ function Snapshot.build(observations, now, maxAge, cap)
     for channel, convert in pairs(converters) do
         local records = {}
         result.observations[channel] = records
-        for id, observation in pairs(observations[channel] or {}) do
-            local status = "unknown"
-            local validTime = quantity(observation.at) and observation.at <= now
-            if validTime and (observation.closed or now - observation.at > maxAge) then
-                status = "stale"
-            elseif validTime and not observation.reason and type(observation.value) == "table"
-                and convert(result, observation.value, id, cap) then
-                status = "known"
+        local rows = observations[channel] or {}
+        local identify = canonicalKey[channel]
+        local claims = {}
+        if identify then
+            for _, observation in pairs(rows) do
+                if freshness(observation, now, maxAge) == "current" and type(observation.value) == "table" then
+                    local key = identify(observation.value)
+                    if key then claims[key] = (claims[key] or 0) + 1 end
+                end
+            end
+        end
+        for id, observation in pairs(rows) do
+            local status = freshness(observation, now, maxAge)
+            local reason, value = observation.reason, observation.value
+            if status == "current" then
+                status = "unknown"
+                if type(value) == "table" then
+                    local key = identify and identify(value)
+                    if key and claims[key] > 1 then
+                        reason = "conflicting_observations"
+                    elseif identify and key ~= id then
+                        reason = "noncanonical_observation_id"
+                    elseif not reason and type(id) == "string" and id ~= ""
+                        and convert(result, value, id, cap) then
+                        status = "known"
+                    end
+                end
             end
             records[id] = {
                 status = status, source = observation.source, at = observation.at,
-                value = observation.value, reason = observation.reason,
+                value = value, reason = reason,
             }
         end
     end

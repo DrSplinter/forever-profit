@@ -51,8 +51,10 @@ local api = {
                 recipeType = 0, isRecraft = false, quantityMin = 2,
                 quantityMax = id == 102 and 3 or 2, outputItemID = 22,
                 reagentSlotSchematics = {
-                    { reagentType = 0, required = true, reagents = { { itemID = 11 } }, quantityRequired = 1 },
-                    { reagentType = 0, required = true, reagents = { { itemID = 11 } }, quantityRequired = 2 },
+                    { reagentType = 0, required = true, reagents = { { itemID = 11 } },
+                        quantityRequired = 1, variableQuantities = {} },
+                    { reagentType = 0, required = true, reagents = { { itemID = 11 } },
+                        quantityRequired = 2, variableQuantities = {} },
                 },
             }
         end,
@@ -113,4 +115,76 @@ inventory.player.value.stacks[1].count = Resources.maxInteger
 assert(Snapshot.build(observations, 100, 60, 8).inventory == nil)
 local missing = Capture.inventory({}, 100)
 assert(Snapshot.build({ inventory = missing }, 100, 60, 8).observations.inventory.unavailable.status == "unknown")
+
+local trade = api.C_TradeSkillUI
+local getSchematic = trade.GetRecipeSchematic
+trade.GetFilteredRecipeIDs = function() return { 100 } end
+local function assertRejectedRecipe(change, expectedReason)
+    trade.GetRecipeSchematic = function(id, recraft)
+        local schematic = getSchematic(id, recraft)
+        change(schematic, schematic.reagentSlotSchematics)
+        return schematic
+    end
+    local captured, items = Capture.recipes(api, 100)
+    local rejected = Snapshot.build({ recipes = captured }, 100, 60, 8)
+    local row = rejected.observations.recipes["100"] or rejected.observations.recipes.unavailable
+    assert(row.status == "unknown" and row.reason == expectedReason)
+    assert(next(rejected.catalog) == nil and next(items) == nil)
+end
+
+local invalidRecipe = "recipe_unavailable_or_unsupported"
+assertRejectedRecipe(function(_, slots) slots[1] = nil end, invalidRecipe)
+assertRejectedRecipe(function(_, slots) slots[3], slots[2] = slots[2], nil end, invalidRecipe)
+assertRejectedRecipe(function(_, slots) slots[1].reagents[3] = { itemID = 33 } end, invalidRecipe)
+assertRejectedRecipe(function(_, slots) slots[1].reagents[2] = { itemID = 33 } end, invalidRecipe)
+assertRejectedRecipe(function(_, slots) slots[1].reagents[1].itemID = nil end, invalidRecipe)
+assertRejectedRecipe(function(_, slots) slots[1].quantityRequired = nil end, invalidRecipe)
+assertRejectedRecipe(function(_, slots) slots[1].variableQuantities = nil end, invalidRecipe)
+assertRejectedRecipe(function(schematic) schematic.quantityMin, schematic.quantityMax = nil, nil end, invalidRecipe)
+assertRejectedRecipe(function(schematic) schematic.outputItemID = nil end, invalidRecipe)
+api.Enum.CraftingReagentType.Basic = nil
+assertRejectedRecipe(function(_, slots) slots[1].reagentType = nil end, "recipe_api_unavailable")
+api.Enum.CraftingReagentType.Basic = 0
+api.Enum.TradeskillRecipeType.Item = nil
+assertRejectedRecipe(function(schematic) schematic.recipeType = nil end, "recipe_api_unavailable")
+api.Enum.TradeskillRecipeType.Item = 0
+
+local function observation(value, at)
+    return { value = value, at = at or 100, source = "regression" }
+end
+
+local inventoryRow = observation({ money = 50, stacks = {} })
+local otherInventory = observation({ money = 0, stacks = {} })
+local priceRow = observation({ item = 22, price = 20 })
+local otherPrice = observation({ item = 22, price = 0 })
+for _, aliasFirst in ipairs({ false, true }) do
+    local inventoryRows, priceRows = {}, {}
+    if aliasFirst then
+        inventoryRows.alias, priceRows.alias = otherInventory, otherPrice
+    end
+    inventoryRows.player, priceRows[potion] = inventoryRow, priceRow
+    if not aliasFirst then
+        inventoryRows.alias, priceRows.alias = otherInventory, otherPrice
+    end
+    priceRows[junk] = observation({ item = 33, price = 8 })
+    local conflict = Snapshot.build({ inventory = inventoryRows, sells = priceRows }, 100, 60, 8)
+    assert(conflict.inventory == nil and conflict.prices[potion] == nil)
+    assert(conflict.catalog["sell:" .. potion] == nil and conflict.catalog["sell:" .. junk])
+    for _, row in pairs(conflict.observations.inventory) do
+        assert(row.status == "unknown" and row.reason == "conflicting_observations")
+    end
+    assert(conflict.observations.sells[potion].reason == "conflicting_observations")
+    assert(conflict.observations.sells.alias.reason == "conflicting_observations")
+end
+local canonical = Snapshot.build({
+    inventory = { player = inventoryRow, alias = observation(otherInventory.value, 39) },
+    sells = { [potion] = priceRow, alias = observation(otherPrice.value, 39) },
+}, 100, 60, 8)
+assert(canonical.inventory.money == 50 and canonical.prices[potion] == 20)
+assert(canonical.observations.inventory.alias.status == "stale")
+assert(canonical.observations.sells.alias.status == "stale")
+local aliases = Snapshot.build({ inventory = { alias = inventoryRow }, sells = { alias = priceRow } }, 100, 60, 8)
+assert(aliases.inventory == nil and next(aliases.prices) == nil and next(aliases.catalog) == nil)
+assert(aliases.observations.inventory.alias.reason == "noncanonical_observation_id")
+assert(aliases.observations.sells.alias.reason == "noncanonical_observation_id")
 print("ForeverProfit snapshot tests passed (" .. _VERSION .. ")")

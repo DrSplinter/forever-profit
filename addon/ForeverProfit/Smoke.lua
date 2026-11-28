@@ -12,7 +12,10 @@ SlashCmdList.FOREVERPROFIT = function(command)
             local reason
             for _, observation in pairs(snapshot.observations[channel]) do
                 counts[observation.status] = counts[observation.status] + 1
-                if observation.status == "unknown" then reason = observation.reason or "missing_or_invalid_fields" end
+                if observation.status == "unknown" then
+                    local candidate = observation.reason or "missing_or_invalid_fields"
+                    if not reason or candidate < reason then reason = candidate end
+                end
             end
             print(string.format("ForeverProfit %s | known=%d | unknown=%d | stale=%d%s",
                 channel, counts.known, counts.unknown, counts.stale,

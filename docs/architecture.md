@@ -59,18 +59,31 @@ valuation. Each observation retains its source, timestamp, data and status.
 Missing inventory yields no inventory vector. A known price of zero stays in
 the price map and yields no sale action.
 
+- The inventory observation uses the key `player` and each sell observation
+  uses its item resource key. Multiple current records claiming the same
+  inventory or item are all marked `conflicting_observations` and yield no
+  inventory, price or action for that key. A sole current record under an
+  alias is unknown. Stale records retain their provenance.
 - Inventory covers carried bags, the supported reagent bag and player copper.
-- Offers consume the copper price for one whole lot. The session expires offers
-  on merchant close. Unlimited lots and individual sales use a bound of 100
+- Offers consume the copper price for one whole lot. Unlimited lots and
+  individual sales use a bound of 100
   executions. Merchant trades are modeled with zero action duration. Finite
   stock for a single-item lot gives its exact execution limit. For finite
   multi-item lots with positive stock, the reported stock is retained and
   capacity remains unknown until its unit is confirmed. Offers of the same
   item in multiple rows are excluded when their stock relationship is unknown.
-- Recipes come from the client's current profession filter and retain their
-  capture for up to 60 seconds. Supported recipes have a fixed item output,
-  fixed basic item reagents and no reported extra requirements. The maximum is
-  the available charge count when reported and one execution otherwise. The
-  duration uses the spell cast time rounded up to integer milliseconds.
+- Recipes come from the client's current profession filter and expire 60
+  seconds after capture. Supported recipes have a fixed item output,
+  complete arrays of fixed basic item reagents and no reported extra
+  requirements. The duration uses the spell cast time rounded up to integer
+  milliseconds. A positive reported charge count bounds craft executions,
+  subject to the snapshot cap. One execution is a conservative snapshot
+  policy when a supported recipe has no positive reported count and no
+  active cooldown restriction. It gives no evidence of the recipe's actual
+  repeatability. M3 needs to distinguish verified repeatability, unknown
+  cooldown or charge data, and the chosen planning bounds.
 - Sell prices come from client item data for carried items and items referenced
   by observed recipes or offers. Sales assume access to a suitable merchant.
+  Merchant close immediately removes its buy actions from subsequent
+  snapshots. A snapshot cannot guarantee a complete buy–craft–sell plan
+  across windows with those independent availability and freshness limits.
