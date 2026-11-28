@@ -10,6 +10,9 @@ An elementary action has a stable ID, input vector I, output vector O, finite ex
 
 A plan is a finite sequence of action IDs. Its denotation is sequential execution from a state consisting of inventory, remaining capacities and accumulated duration. Failure is explicit when any prefix lacks inputs, exceeds stock or exceeds a time budget. Identity is the empty plan; then is concatenation; repeat is n-fold concatenation. Plan execution is a partial state transformation. The initial implementation does not introduce a parallel operator: independent actions commute only when both orders are feasible and have identical resulting state.
 
+Each execution consumes one unit of its per-action limit. An action may also
+reference one shared capacity, from which each execution consumes one unit.
+
 ## Laws
 
 Identity and associativity of then; repeat(a,0) = identity; repeat(a,m+n) = then(repeat(a,m),repeat(a,n)). Successful execution never creates negative inventory or capacity. For a successful plan, final inventory equals initial inventory plus the sum of all executed net changes. The converse is false: a balanced cycle can require unavailable seed capital. Test a buy for 100 copper followed by a sell for 110 with initial cash 0.

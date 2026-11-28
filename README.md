@@ -15,12 +15,13 @@ First vertical slice: recommend profitable vendor crafting using observed purcha
 
 The bootstrap loaded in Forever build 71139. Feature APIs still need verification. No claim of optimality is permitted without an exact solver or a certified bound.
 
-## Bootstrap checks
+## Checks
 
-From the repository root, run the standalone smoke test with Lua 5.1 on your PATH:
+From the repository root, run the standalone smoke and algebra tests with Lua 5.1 on your PATH:
 
 ```powershell
 lua tests/smoke.lua
+lua tests/algebra.lua
 ```
 
 Preview deployment to your client's existing AddOns directory, then run the same

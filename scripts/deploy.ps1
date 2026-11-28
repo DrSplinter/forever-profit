@@ -18,7 +18,7 @@ if (Test-Path -LiteralPath $destination) {
 
 if ($PSCmdlet.ShouldProcess($destination, 'Install ForeverProfit')) {
     [void](New-Item -Path $destination -ItemType Directory)
-    foreach ($file in @('ForeverProfit.toc', 'Smoke.lua')) {
-        [System.IO.File]::Copy((Join-Path $source $file), (Join-Path $destination $file))
+    foreach ($entry in Get-ChildItem -LiteralPath $source) {
+        Copy-Item -LiteralPath $entry.FullName -Destination $destination -Recurse
     }
 }

@@ -28,6 +28,11 @@ loader supplied the expected addon name and a namespace table. The runtime
 reported Lua 5.1 and a nil global `require`. The runtime interface matched
 the bootstrap TOC. The tester confirmed the same output before `/reload`.
 
+For M1, the installed executable still reported version `1.60.1.71139`.
+The installed ForeverDungeonJournal TOC declared interface `16001` and used
+nested Lua entries such as `Core\Bootstrap.lua`. ForeverProfit uses that path
+form for its core modules. Live loading of the M1 TOC is pending.
+
 ## Live smoke checklist
 
 1. With the client closed, deploy to the installed Forever client's
