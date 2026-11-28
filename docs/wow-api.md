@@ -67,5 +67,35 @@ installation.
 5. Update the evidence and status with observed results, including any
    difference from the TOC or local file metadata.
 
-Recipe, inventory, merchant, auction, SavedVariables and transaction APIs are
-pending verification as their features are developed.
+## M2 snapshot evidence
+
+Blizzard UI source mirrored for Forever reports version `1.60.1.71139` in
+[`version.txt`](https://github.com/Gethe/wow-ui-source/blob/forever/version.txt).
+Its [merchant UI](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_UIPanels_Game/Vanilla/MerchantFrame.lua)
+uses `GetMerchantItemInfo` price per stack, `stackCount`, `numAvailable`,
+purchase eligibility, and extended or currency costs. The installed RXPGuides
+`functions.lua` also maps those fields from `C_MerchantFrame.GetItemInfo`
+when available and treats the stock sentinel `-1` as unlimited.
+
+The build's generated [container contract](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/ContainerDocumentation.lua)
+documents the bag slot record's `itemID` and `stackCount`. The generated
+[item contract](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/ItemDocumentation.lua)
+documents `C_Item.GetItemInfo` returning `sellPrice` in position 11.
+The [profession UI](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_ProfessionsTemplates/Blizzard_Professions.lua)
+enumerates `C_TradeSkillUI.GetFilteredRecipeIDs` and reads `GetRecipeInfo`
+and `GetRecipeCooldown`. The generated
+[profession types](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/TradeSkillUITypesDocumentation.lua)
+document learned status, reagent slots and output min/max. The current
+profession filters affect coverage.
+
+On 2026-11-28, `/foreverprofit snapshot` ran in the installed Forever client
+on build 71139. The first run reported one known inventory and 34 known sell
+prices. Innkeeper Skindle's merchant window reported 10 known and two unknown
+purchase observations, and 44 known sell prices. After closing the window and
+opening Leatherworking, the command reported 12 stale purchases, 56 known and
+one unsupported or unavailable recipe, and 126 known sell prices. After adding
+the separate reagent bag when present, redeploying the capture module and
+running `/reload`, the command reported one known inventory and 40 known
+sell prices with both windows closed. These checks used read-only capture.
+Finite stock units for multi-item lots still require confirmation. Auction,
+SavedVariables and transaction APIs are outside M2.

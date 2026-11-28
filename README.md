@@ -17,11 +17,12 @@ The bootstrap loaded in Forever build 71139. Feature APIs still need verificatio
 
 ## Checks
 
-From the repository root, run the standalone smoke and algebra tests with Lua 5.1 on your PATH:
+From the repository root, run the standalone tests with Lua 5.1 on your PATH:
 
 ```powershell
 lua tests/smoke.lua
 lua tests/algebra.lua
+lua tests/snapshot.lua
 ```
 
 Preview deployment to your client's existing AddOns directory, then run the same
@@ -34,3 +35,7 @@ Deployment refuses to replace a previous installation.
 
 Follow the [live smoke checklist](docs/wow-api.md#live-smoke-checklist) to verify
 client compatibility.
+
+Use `/foreverprofit snapshot` to inspect the current capture. Open a merchant
+to capture purchase lots and open a crafting profession to capture its filtered
+list of learned recipes. The command reports known, unknown and stale observations.

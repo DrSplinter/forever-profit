@@ -45,3 +45,32 @@ tests load that same TOC and source in a fresh Lua 5.1 environment.
 
 Treat all core values as immutable, including values shared between the input
 and result of an empty evaluation.
+
+## Economy snapshots
+
+`Wow/Capture.lua` reads the APIs supplied by `Wow/Session.lua`. The session
+supplies timestamps (whole seconds on the client clock), tracks open windows,
+and refreshes inventory and sell prices at snapshot time.
+`Market/Snapshot.lua` builds an economy from observation maps, an explicit
+current time, a maximum age and a finite execution bound. The resulting
+`catalog`, `inventory` and `sharedRemaining` use the existing Plans contract.
+The caller can use `prices` as the item portion of a vendor liquidation
+valuation. Each observation retains its source, timestamp, data and status.
+Missing inventory yields no inventory vector. A known price of zero stays in
+the price map and yields no sale action.
+
+- Inventory covers carried bags, the supported reagent bag and player copper.
+- Offers consume the copper price for one whole lot. The session expires offers
+  on merchant close. Unlimited lots and individual sales use a bound of 100
+  executions. Merchant trades are modeled with zero action duration. Finite
+  stock for a single-item lot gives its exact execution limit. For finite
+  multi-item lots with positive stock, the reported stock is retained and
+  capacity remains unknown until its unit is confirmed. Offers of the same
+  item in multiple rows are excluded when their stock relationship is unknown.
+- Recipes come from the client's current profession filter and retain their
+  capture for up to 60 seconds. Supported recipes have a fixed item output,
+  fixed basic item reagents and no reported extra requirements. The maximum is
+  the available charge count when reported and one execution otherwise. The
+  duration uses the spell cast time rounded up to integer milliseconds.
+- Sell prices come from client item data for carried items and items referenced
+  by observed recipes or offers. Sales assume access to a suitable merchant.
