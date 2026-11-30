@@ -116,6 +116,16 @@ inventory and the nonzero-limit catalog, including unreachable actions.
 
 ## Item market queries
 
+This is the M5 local-provider increment. AHledger verification is tracked in
+#14. Seven-day history and turnover are deferred to #17 and #18 and have no
+fields in this contract. Listing observations supply no demand evidence.
+
+Coverage describes how many reported rows were observed. Consistency
+describes whether those rows came from a coherent snapshot. M4 reports
+unknown consistency even with complete coverage and rejects invalidated
+scans. Prices and tiers are indicative; callers need separate live
+verification before treating any tier as an executable purchase.
+
 `ItemMarket.current(observation, market, item, now, maxAge)` takes an optional
 observation for an exact market and item identity. The clock and maximum age
 are explicit whole seconds. The result carries `status` (missing, stale or
