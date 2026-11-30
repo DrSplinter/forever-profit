@@ -59,6 +59,12 @@ assert(empty.observedQuantity == nil and empty.indicativePrice == nil and #empty
 local batch, coverage = market.localBatch(history, scope, { [item] = true, ["item:123:2"] = true }, 110, 10)
 assert(coverage == "partial" and batch[item].observedQuantity == result.observedQuantity)
 assert(batch[item].market == result.market and batch["item:123:2"].observedQuantity == nil)
+local purchase = assert(market.acquisition(result, 2))
+assert(purchase.cost == 11 and purchase.units == 3 and purchase.indicative)
+local mixed = assert(market.acquisition(result, 7))
+assert(mixed.cost == 26 and mixed.units == 7)
+assert(market.acquisition(result, 12) == nil)
+assert(market.acquisition(expired, 1) == nil)
 
 rows[0] = listing(item, "lot", namespace.Resources.maxInteger, 1)
 rows[1] = listing(item, "lot", namespace.Resources.maxInteger, 1)

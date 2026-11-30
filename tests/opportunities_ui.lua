@@ -35,13 +35,15 @@ local namespace, environment = dofile("tests/load_addon.lua")({
     end },
 })
 local vest, leather = "item:100", "item:101"
+local inventory = { money = 100, [leather] = 2 }
+local leatherPrice = 22
 namespace.captureSnapshot = function()
     return {
         catalog = { ["craft:1"] = {
             id = "craft:1", output = { [vest] = 1 }, input = { [leather] = 2 }, limit = 1,
         } },
         recipeLimits = { ["craft:1"] = {} },
-        inventory = { money = 100, [leather] = 2 },
+        inventory = inventory,
         prices = { [leather] = 20 },
     }
 end
@@ -50,7 +52,12 @@ namespace.opportunityMarket = function(variants, maxAge)
     return {
         [vest .. ":0"] = {
             status = "current", indicativePrice = 100, observedQuantity = 9,
-            age = 50, coverage = "partial", source = "auction_replication",
+            age = 50, coverage = "partial", source = "auction_replication", market = "test",
+        },
+        [leather .. ":0"] = {
+            status = "current", indicativePrice = leatherPrice, age = 50,
+            source = "auction_replication", market = "test",
+            tiers = { { kind = "lot", lotQuantity = 3, lotPrice = 66, lots = 1 } },
         },
     }, "Test auctioneer", "partial"
 end
@@ -69,19 +76,37 @@ row.scripts.OnClick()
 assert(find("Suggested additional crafts: 0"))
 edits[1]:SetText("500")
 edits[2]:SetText("5")
+find("Apply assumptions").scripts.OnClick()
 edits[3]:SetText("120")
 edits[3].scripts.OnEnterPressed(edits[3])
-assert(find("Target per unit (copper): 120 (entered)"))
-assert(find("Profit if sold: 74"))
+assert(find("Target per unit: 1s 20c (entered)"))
+assert(find("Profit versus best material sale: 74c"))
 assert(find("Suggested additional crafts: 1"))
 edits[4]:SetText("20")
 edits[4].scripts.OnEnterPressed(edits[4])
 assert(find("Selected crafts: 20"))
 assert(find("Leather  40 / 2 / 38"))
+assert(find("Hypothetical:"))
 assert(find("Suggested additional crafts: 1"))
 find("All recipes").scripts.OnClick()
 assert(find("Positive profit") and row.shown)
 find("Sort by Profit / unit").scripts.OnClick()
 assert(find("Sort by ROI"))
+
+edits[4]:SetText("1")
+leatherPrice = 64
+find("Refresh").scripts.OnClick()
+assert(find("Vendor-only profit scenario: 74c"))
+assert(find("Net AH estimate: 1s 20c"))
+assert(find("Profit versus best material sale: -6c"))
+assert(find("Suggested additional crafts: 0"))
+inventory = { money = 100 }
+find("Refresh").scripts.OnClick()
+assert(find("Leather  2 / 0 / 2  | acquisition 66c (indicative AH)"))
+assert(find("Profit versus best material sale: 48c"))
+assert(find("Craft 1 → 1 units  |  Stock 0  |  Demand unknown"))
+inventory[vest] = 20
+find("Refresh").scripts.OnClick()
+assert(find("Craft 0 → 0 units  |  Stock 20  |  Demand unknown"))
 
 print("opportunities UI tests passed")

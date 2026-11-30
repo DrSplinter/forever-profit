@@ -28,7 +28,7 @@ local function merchantCosts(action, amount, owned)
             local lots = (missing - remainder) / lot + (remainder > 0 and 1 or 0)
             local cost = lots * price
             if lots > action.limit or cost > Resources.maxInteger then break end
-            prices[missing] = cost
+            prices[missing] = { cost = cost, source = "merchant", units = lots * lot }
         end
     end
     return prices
@@ -53,15 +53,21 @@ function namespace.captureOpportunities(feeRate, deposit, selectedPrice)
         end
     end
     local quotes, venue, status = namespace.opportunityMarket(variants, 1800)
+    local _, marketQuote = next(quotes)
+    local market = marketQuote and marketQuote.market
     local rows = {}
     for _, action in ipairs(recipes) do
         local product, count = next(action.output)
         local quote = quotes[items[product].variant]
         local materials = {}
         for key, amount in pairs(action.input) do
+            local raw = quotes[items[key].variant]
+            local net = raw and Opportunity.netSale(raw.indicativePrice, feeRate)
             materials[key] = {
-                liquidation = snapshot.prices[key],
-                market = quotes[items[key].variant],
+                vendor = snapshot.prices[key],
+                market = raw,
+                auctionSale = net and { status = raw.status, market = raw.market,
+                    source = raw.source, age = raw.age, unitNet = net },
                 acquire = merchantCosts(merchants[key], amount,
                     snapshot.inventory and (snapshot.inventory[key] or 0)),
             }
@@ -69,6 +75,7 @@ function namespace.captureOpportunities(feeRate, deposit, selectedPrice)
         local input = {
             product = product, outputCount = count, reagents = action.input,
             inventory = snapshot.inventory, materials = materials, craftLimit = action.limit,
+            market = market,
             listPrice = selectedPrice and selectedPrice[action.id] or (quote and quote.indicativePrice),
             feeRate = feeRate, depositPerUnit = deposit, cap = 5,
         }

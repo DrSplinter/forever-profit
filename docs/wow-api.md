@@ -270,8 +270,9 @@ latest saved venue is displayed and used as a single market context.
 
 The frame, item-link matching and real Leatherworking recipe rendering need a
 live smoke test in Forever. Standalone UI fixtures drive slash-command entry,
-recipe selection and price and quantity edits. Fee and refundable deposit
-rules are pending verification and entered values are explicitly assumptions.
+recipe selection, missing reagents without a merchant window, and price and
+quantity edits. Fee and refundable deposit rules are pending verification.
+The user explicitly applies entered assumptions before the UI uses them.
 The UI has no confirmed own sales or active listing observations.
 
 A standalone Lua 5.1.5 replay of the installed client's latest saved V2

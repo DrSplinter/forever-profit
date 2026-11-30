@@ -149,3 +149,34 @@ function ItemMarket.localBatch(history, scope, variants, now, maxAge)
     end
     return result, status
 end
+
+-- A deterministic indicative basket, using cheapest observed unit rates first.
+-- Whole lots may overshoot the requested quantity. This is a feasible basket
+-- within observed tiers, without a minimum-cost or live availability guarantee.
+function ItemMarket.acquisition(quote, required)
+    if not quote or quote.status ~= "current" or not positive(required) then return nil end
+    local tiers = {}
+    for _, tier in ipairs(quote.tiers or {}) do
+        local size = tier.lotQuantity or 1
+        local cost = tier.lotPrice or tier.unitPrice
+        tiers[#tiers + 1] = { size = size, cost = cost, count = tier.lots or tier.quantity }
+    end
+    table.sort(tiers, function(a, b)
+        local left, right = a.cost / a.size, b.cost / b.size
+        if left ~= right then return left < right end
+        return a.size < b.size
+    end)
+    local remaining, cash, units = required, 0, 0
+    for _, tier in ipairs(tiers) do
+        local remainder = remaining % tier.size
+        local count = math.min(tier.count,
+            (remaining - remainder) / tier.size + (remainder > 0 and 1 or 0))
+        local cost, bought = count * tier.cost, count * tier.size
+        if cost > maxInteger - cash or bought > maxInteger - units then return nil end
+        cash, units = cash + cost, units + bought
+        remaining = remaining - bought
+        if remaining <= 0 then
+            return { cost = cash, units = units, indicative = true, source = quote.source }
+        end
+    end
+end

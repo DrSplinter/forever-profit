@@ -7,6 +7,18 @@ local function number(value, format)
     return value == nil and "—" or string.format(format or "%.0f", value)
 end
 
+local function coins(value)
+    if value == nil then return "—" end
+    local absolute = math.abs(value)
+    local gold = math.floor(absolute / 10000)
+    local silver = math.floor(absolute % 10000 / 100)
+    local copper = absolute % 100
+    local amount = number(copper, copper % 1 == 0 and "%.0f" or "%.2f") .. "c"
+    if silver > 0 or gold > 0 then amount = silver .. "s " .. amount end
+    if gold > 0 then amount = gold .. "g " .. amount end
+    return (value < 0 and "-" or "") .. amount
+end
+
 local function integer(text)
     if not text:match("^%d+$") then return nil end
     local value = tonumber(text)
@@ -73,7 +85,7 @@ local function details(row, items, count, manual)
     local quote = row.market
     local lines = {
         row.name,
-        "Target per unit (copper): " .. number(row.input.listPrice)
+        "Target per unit: " .. coins(row.input.listPrice)
             .. (manual and " (entered)" or " (observed asking price)"),
         "Market source: " .. (quote and quote.source or "unavailable"),
         "Market age (seconds): " .. number(quote and quote.age)
@@ -84,14 +96,19 @@ local function details(row, items, count, manual)
             .. "   Own listings: " .. number(result.ownListings),
         "Suggested additional crafts: " .. number(result.suggestedCrafts),
         reasons[result.reason],
-        "Selected crafts: " .. number(count or 1) .. "   Snapshot craft limit: " .. number(row.input.craftLimit),
-        "Material cost: " .. number(selected.cost) .. "   Cash for materials: " .. number(selected.cash),
-        "Owned material vendor value: " .. number(selected.directLiquidation),
-        "Break-even per unit: " .. number(selected.breakEven),
-        "Fee assumption: " .. number(row.input.feeRate) .. " bp   Estimated fee: " .. number(selected.fee),
-        "Refundable deposit exposure: " .. number(selected.deposit)
-            .. "   Total capital: " .. number(selected.capital),
-        "Profit if sold: " .. number(selected.profit) .. "   ROI: "
+        "Selected crafts: " .. number(count or 1) .. " → " .. number(selected.output)
+            .. " units   Snapshot limit: " .. number(row.input.craftLimit),
+        selected.hypothetical and "Hypothetical: exceeds the craft limit or cash/supply is insufficient or unknown."
+            or (selected.indicativeAcquisition and "Acquisition uses an indicative AH basket." or ""),
+        "Material cost: " .. coins(selected.cost) .. "   Cash for materials: " .. coins(selected.cash),
+        "Sell owned materials directly • Vendor: " .. coins(selected.directVendor)
+            .. "   Net AH estimate: " .. coins(selected.directAuction),
+        "Vendor-only profit scenario: " .. coins(selected.vendorProfit),
+        "Break-even per unit: " .. coins(selected.breakEven),
+        "Fee assumption: " .. number(row.input.feeRate) .. " bp   Estimated fee: " .. coins(selected.fee),
+        "Refundable deposit exposure: " .. coins(selected.deposit)
+            .. "   Total capital: " .. coins(selected.capital),
+        "Profit versus best material sale: " .. coins(selected.profit) .. "   ROI: "
             .. (selected.roi and number(selected.roi * 100, "%.1f%%") or "—"),
         "Reagents (required / carried / missing)",
     }
@@ -102,16 +119,22 @@ local function details(row, items, count, manual)
         local material = selected.materials[key]
         lines[#lines + 1] = items[key].name .. "  " .. number(material.required)
             .. " / " .. number(material.owned) .. " / " .. number(material.missing)
-            .. "  | merchant cash " .. number(material.purchase)
+            .. "  | acquisition " .. coins(material.purchase)
+            .. (material.purchaseOffer and material.purchaseOffer.indicative and " (indicative AH)" or "")
+        local sale = material.auctionSale
+        if material.auctionUnitNet then
+            lines[#lines + 1] = "  Net AH per unit " .. coins(material.auctionUnitNet)
+                .. " · " .. sale.source .. " · " .. number(sale.age) .. "s"
+        end
         local tiers = material.market and material.market.tiers or {}
         for index = 1, math.min(10, #tiers) do
             local tier = tiers[index]
             if tier.kind == "lot" then
                 lines[#lines + 1] = "  " .. number(tier.lots) .. " lots of " .. number(tier.lotQuantity)
-                    .. " at " .. number(tier.lotPrice) .. " copper per lot"
+                    .. " at " .. coins(tier.lotPrice) .. " per lot"
             else
                 lines[#lines + 1] = "  " .. number(tier.quantity) .. " observed at "
-                    .. number(tier.unitPrice) .. " copper per unit"
+                    .. coins(tier.unitPrice) .. " per unit"
             end
         end
         if #tiers > 10 then lines[#lines + 1] = "  " .. number(#tiers - 10) .. " more observed tiers" end
@@ -153,6 +176,7 @@ local function create()
     local pageLabel = text(panel, 95, -442, 210)
 
     local rows, items, buttons, visible, overrides = {}, {}, {}, {}, {}
+    local confirmedFee, confirmedDeposit
     local page, sortIndex, filterIndex, selection = 1, 1, 1
     local render
     local function selectedRow()
@@ -165,7 +189,7 @@ local function create()
         local crafts = integer(amount:GetText())
         if crafts and (crafts < 1 or crafts > 100) then crafts = nil end
         description:SetText(row and details(row, items, crafts, overrides[row.id] ~= nil)
-            or "Select a learned recipe. Enter the fee in basis points and the refundable deposit per unit in copper.")
+            or "Select a learned recipe. Enter estimated fee (basis points) and refundable deposit per unit (copper), then apply assumptions.")
         content:SetHeight(math.max(339, description:GetStringHeight() + 8))
         scroll:SetVerticalScroll(0)
     end
@@ -180,15 +204,28 @@ local function create()
         if row then overrides[row.id] = integer(target:GetText()) end
         local venue, marketStatus
         rows, items, venue, marketStatus = namespace.captureOpportunities(
-            integer(fee:GetText()), integer(deposit:GetText()), overrides)
+            confirmedFee, confirmedDeposit, overrides)
         local message = venue and "Market: " .. venue .. " (" .. marketStatus .. ")"
             or "Market unavailable. Scan at an auctioneer or enter a target price for a selected recipe."
         if #rows == 0 then message = "Open a crafting profession and refresh to load supported learned recipes." end
-        status:SetText(message)
+        local assumptions = confirmedFee and ("Assumed fee " .. confirmedFee
+            .. " bp / deposit " .. coins(confirmedDeposit)) or "Fee and deposit assumptions pending"
+        status:SetText(message .. "\n" .. assumptions)
         if selection and not selectedRow() then selectRow(nil) end
         render()
     end
-    button(panel, 670, -72, 108, "Refresh", refresh)
+    button(panel, 594, -72, 108, "Apply assumptions", function()
+        local rate, value = integer(fee:GetText()), integer(deposit:GetText())
+        if not rate or rate >= 10000 or not value then
+            status:SetText("Enter a fee from 0 to 9999 basis points and a deposit in whole copper.")
+            return
+        end
+        confirmedFee, confirmedDeposit = rate, value
+        fee:ClearFocus()
+        deposit:ClearFocus()
+        refresh()
+    end)
+    button(panel, 710, -72, 68, "Refresh", refresh)
     for _, edit in ipairs({ fee, deposit, target }) do
         edit:SetScript("OnEnterPressed", function(self) self:ClearFocus(); refresh() end)
     end
@@ -237,9 +274,14 @@ local function create()
             visible[index] = row
             if row then
                 local result = row.result
-                control:SetText(table.concat({ row.name, number(result.profitPerUnit, "%.2f"),
+                local freshness = row.market and (row.market.status .. " " .. number(row.market.age) .. "s")
+                    or "quote unavailable"
+                control:SetText(table.concat({ row.name, coins(result.profitPerUnit),
                     result.roi and number(result.roi * 100, "%.1f%%") or "—",
-                    number(result.capital), number(row.market and row.market.observedQuantity) }, "  |  "))
+                    coins(result.capital), number(row.market and row.market.observedQuantity) }, "  |  ")
+                    .. "\nCraft " .. result.suggestedCrafts .. " → " .. result.suggestedOutput
+                    .. " units  |  Stock " .. number(result.ownedFinished)
+                    .. "  |  Demand unknown  |  " .. freshness)
                 control:Show()
             else
                 control:Hide()
