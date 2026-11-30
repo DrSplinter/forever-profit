@@ -5,6 +5,10 @@ assert(namespace.Resources and namespace.Plans, "ForeverProfit core modules did 
 
 SLASH_FOREVERPROFIT1 = "/foreverprofit"
 SlashCmdList.FOREVERPROFIT = function(command)
+    if command == "opportunities" then
+        namespace.showOpportunities()
+        return
+    end
     if command == "auction scan" then
         namespace.scanAuctions()
         return

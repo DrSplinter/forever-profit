@@ -123,3 +123,8 @@ function Opportunity.evaluate(input)
     end
     return result
 end
+
+function Opportunity.forQuantity(input, crafts)
+    if not quantity(crafts) or crafts < 1 or crafts > 100 then return nil end
+    return evaluate(input, crafts)
+end

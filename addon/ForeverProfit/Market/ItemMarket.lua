@@ -84,10 +84,7 @@ local function marketKey(scope)
     return "local-auction:" .. table.concat(parts)
 end
 
--- Use the validated M4 history reader with an explicit venue and clock.
-function ItemMarket.localAuction(history, scope, variant, now, maxAge)
-    local offers, coverage, scan = Auctions.observations(history, scope, variant, now, maxAge)
-    if not offers and coverage ~= "stale" then return nil, coverage end
+local function localQuote(offers, scan, scope, variant, now, maxAge)
     local market = marketKey(scope)
     local observation = {
         market = market, item = variant, source = scan.source,
@@ -124,4 +121,28 @@ function ItemMarket.localAuction(history, scope, variant, now, maxAge)
         observation.indicativePrice = indicativePrice
     end
     return ItemMarket.current(observation, market, variant, now, maxAge)
+end
+
+-- Use the validated M4 history reader with an explicit venue and clock.
+function ItemMarket.localAuction(history, scope, variant, now, maxAge)
+    local offers, status, scan = Auctions.observations(history, scope, variant, now, maxAge)
+    if not offers and status ~= "stale" then return nil, status end
+    return localQuote(offers, scan, scope, variant, now, maxAge)
+end
+
+function ItemMarket.localBatch(history, scope, variants, now, maxAge)
+    local current, status, scan = Auctions.selectScan(history, scope, now, maxAge)
+    if not current and status ~= "stale" then return {}, status end
+    local offers, result = {}, {}
+    if current then
+        for variant in pairs(variants) do offers[variant] = {} end
+        for index, listing in pairs(current.lots) do
+            local rows = offers[listing.variant]
+            if rows and listing.buyout > 0 then rows[index] = listing end
+        end
+    end
+    for variant in pairs(variants) do
+        result[variant] = localQuote(offers[variant], scan, scope, variant, now, maxAge)
+    end
+    return result, status
 end

@@ -172,11 +172,8 @@ function Auctions.record(history, scan)
     return { version = 2, scans = scans, nextScanID = scan.id + 1 }
 end
 
--- Returns price observations only. No scan in this schema certifies executable supply.
-function Auctions.observations(history, scope, variant, now, maxAge)
+function Auctions.selectScan(history, scope, now, maxAge)
     if not Auctions.validScope(scope) then return nil, "unknown_scope" end
-    local id = nonempty(variant) and tonumber(variant:match("^item:(%d+)"))
-    if not identity(id, variant) then return nil, "unknown_identity" end
     if not integer(now, 0) or not integer(maxAge, 0) then return nil, "invalid_time" end
     for i = #history.scans, 1, -1 do
         local scan = history.scans[i]
@@ -185,14 +182,24 @@ function Auctions.observations(history, scope, variant, now, maxAge)
             if scan.observedAt == nil then return nil, "unknown", scan end
             local age = now - scan.observedAt
             if age < 0 or age > maxAge then return nil, "stale", scan end
-            local offers = {}
-            for index, lot in pairs(scan.lots) do
-                if lot.variant == variant and lot.buyout > 0 then offers[index] = lot end
-            end
-            return offers, scan.coverage, scan
+            return scan, scan.coverage, scan
         end
     end
     return nil, "unknown"
+end
+
+-- Returns price observations only. No scan in this schema certifies executable supply.
+function Auctions.observations(history, scope, variant, now, maxAge)
+    if not Auctions.validScope(scope) then return nil, "unknown_scope" end
+    local id = nonempty(variant) and tonumber(variant:match("^item:(%d+)"))
+    if not identity(id, variant) then return nil, "unknown_identity" end
+    local current, status, scan = Auctions.selectScan(history, scope, now, maxAge)
+    if not current then return nil, status, scan end
+    local offers = {}
+    for index, lot in pairs(current.lots) do
+        if lot.variant == variant and lot.buyout > 0 then offers[index] = lot end
+    end
+    return offers, status, scan
 end
 
 function Auctions.tiers(offers)

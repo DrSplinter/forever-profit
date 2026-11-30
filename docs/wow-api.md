@@ -258,3 +258,22 @@ The provider adds no new game API calls. The installed Forever executable
 reports 1.60.1.71139. The item query and local provider boundary are covered by
 standalone fixtures. Live verification of the provider against saved Forever
 history and verification of AHledger's client API are pending.
+
+## M6 Opportunities window
+
+The window reuses the M2 profession and carried-inventory capture and the M4
+read-only auction history. The client adapter asks `C_Item.GetItemInfo` for the
+display name and item link and requires an exact match to the recorded auction
+variant. Missing links or unmatched variants leave auction prices unavailable.
+The active venue is used while the auction interface is open. Otherwise the
+latest saved venue is displayed and used as a single market context.
+
+The frame, item-link matching and real Leatherworking recipe rendering need a
+live smoke test in Forever. Standalone UI fixtures drive slash-command entry,
+recipe selection and price and quantity edits. Fee and refundable deposit
+rules are pending verification and entered values are explicitly assumptions.
+The UI has no confirmed own sales or active listing observations.
+
+A standalone Lua 5.1.5 replay of the installed client's latest saved V2
+auction scan produced current prices and lot tiers for ten sampled exact
+variants at the original observation time. The scan had partial coverage.

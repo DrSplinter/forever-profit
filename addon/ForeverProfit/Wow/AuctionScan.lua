@@ -217,6 +217,15 @@ function namespace.auctionObservations(variant, maxAge, scope)
     return Auctions.observations(history, scope, variant, GetServerTime(), maxAge)
 end
 
+function namespace.opportunityMarket(variants, maxAge)
+    local latest = history and history.scans[#history.scans]
+    local scope = open and venueScope() or nil
+    if not open and latest then scope = latest.scope end
+    if not history or not scope then return {}, nil, "unknown_scope" end
+    local quotes, status = namespace.ItemMarket.localBatch(history, scope, variants, GetServerTime(), maxAge)
+    return quotes, scope.venue .. " / " .. scope.location, status
+end
+
 function namespace.showAuctionHistory()
     local latest = history and history.scans[#history.scans]
     if not history then print("ForeverProfit auction | history schema unavailable"); return end
