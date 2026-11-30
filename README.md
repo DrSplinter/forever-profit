@@ -26,6 +26,7 @@ lua tests/snapshot.lua
 lua tests/planner.lua
 lua tests/auctions.lua
 lua tests/item_market.lua
+lua tests/opportunity.lua
 ```
 
 Preview deployment to your client's existing AddOns directory, then run the same

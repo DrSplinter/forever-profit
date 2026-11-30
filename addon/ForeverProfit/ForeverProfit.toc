@@ -9,6 +9,7 @@ Optimizer\Planner.lua
 Market\Snapshot.lua
 Market\Auctions.lua
 Market\ItemMarket.lua
+Market\Opportunity.lua
 Wow\Capture.lua
 Wow\Session.lua
 Wow\AuctionScan.lua
