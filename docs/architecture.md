@@ -113,3 +113,29 @@ searches up to 12 actions deep. These search limits do not affect the action
 limits recorded in the snapshot. “Optimal” applies to fully priced net
 changes in that snapshot. Price coverage checks items in the initial
 inventory and the nonzero-limit catalog, including unreachable actions.
+
+## Item market queries
+
+`ItemMarket.current(observation, market, item, now, maxAge)` takes an optional
+observation for an exact market and item identity. The clock and maximum age
+are explicit whole seconds. The result carries `status` (missing, stale or
+current), source, observed timestamp, age and coverage when available. Stale
+quotes retain provenance and omit prices, supply and tiers. Current quotes
+may contain an indicative integer copper price and an observed quantity.
+Missing fields represent unavailable measurements. Zero is an explicit
+measurement.
+
+Commodity tiers contain a unit price and a quantity. Atomic tiers contain the
+total lot price, lot size and number of observed lots at that price. The
+indicative price is separate from the cost to acquire any particular amount.
+Treat the observation and result as immutable. Seven-day history and turnover
+are unavailable in this provider.
+
+`ItemMarket.localAuction(history, scope, variant, now, maxAge)`
+adapts the validated M4 history reader and tier builder. Pass an explicit
+venue scope and full item variant. It preserves the most recent observation
+selected by M4 and propagates unavailable or invalidated scan reasons. Supply
+counts observed buyout units only. Empty or bid-only observations leave
+quantity unknown because M4 cannot certify scan consistency. A whole-lot
+indicative unit price rounds down to whole copper and retains the lot's full
+price in its tier. The adapter uses no game globals.

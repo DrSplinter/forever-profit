@@ -251,3 +251,10 @@ not expose listing IDs. The count difference and tuple overlap therefore
 leave backend connectivity unknown. The Stormwind rejection breakdown
 describes this scan. The reason breakdown for the 7,375 Booty Bay
 rejections remains unavailable.
+
+## M5 item market queries
+
+The provider adds no new game API calls. The installed Forever executable
+reports 1.60.1.71139. The item query and local provider boundary are covered by
+standalone fixtures. Live verification of the provider against saved Forever
+history and verification of AHledger's client API are pending.
