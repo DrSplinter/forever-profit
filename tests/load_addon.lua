@@ -8,6 +8,7 @@ return function(globals)
         math = math,
         next = next,
         pairs = pairs,
+        select = select,
         string = string,
         table = table,
         tonumber = tonumber,

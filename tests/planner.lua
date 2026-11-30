@@ -193,7 +193,7 @@ merchant.observations = {
 ui.captureSnapshot = function() return merchant end
 globals.SlashCmdList.FOREVERPROFIT("plan")
 assert(#lines == 1 and lines[1]:find("Searching", 1, true))
-local timer = frames[2]
+local timer = frames[#frames]
 assert(timer.OnUpdate)
 timer:OnUpdate()
 assert(timer.OnUpdate == nil)

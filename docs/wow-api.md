@@ -124,3 +124,130 @@ The view included coverage, snapshot limits and refresh guidance with an
 empty plan. The Leatherworking plan included sales of already-owned items
 under the positive-profit cash tie-break. No recommended actions were
 executed and no Lua error was visible during the smoke test.
+
+## M4 auction replication
+
+The installed Forever executable reports `1.60.1.71139`. The Forever
+[generated auction contract](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/AuctionHouseDocumentation.lua)
+documents the full-house `C_AuctionHouse.ReplicateItems` request and the
+`REPLICATE_ITEM_LIST_UPDATE` event. It exposes the replicated row count,
+item links and row fields including stack quantity, minimum bid, buyout,
+current bid, auction status and item ID. The
+[item buy UI](https://github.com/Gethe/wow-ui-source/blob/forever/Interface/AddOns/Blizzard_AuctionHouseUI/Shared/Blizzard_AuctionHouseItemBuyFrame.lua)
+uses a listing's total buyout for selecting an individual auction.
+
+The addon requests replication only from the slash command with the auction
+house open. Its 15-minute interval is a local request limit. It does not
+measure the server's cooldown. There are no automatic retries. The adapter
+reads up to 100 rows per frame and stops on close, result replacement,
+timeout or the 100,000-row limit. The first live attempt in Booty Bay on
+build 71139 reported 41,467 rows. Another replication-list update arrived
+during the read. The initial implementation ended with 80 listings out of
+100 rows read. The revised adapter keeps reading across same-count updates
+and makes one bounded local read pass over unavailable rows after allowing the cache
+to fill. Complete means all reported rows were read and normalized
+successfully. A secure post-hook detects another addon's replication request
+through the public function and ends the scan as partial. Replication
+updates carry no request ID.
+
+After `/reload`, the initial partial result was present in the written
+SavedVariables. A second command during the local cooldown printed
+`ForeverProfit auction | wait 341 seconds`.
+
+After the cooldown, the revised adapter read all 42,616 rows in Booty Bay,
+saved 35,241 listings and marked the scan partial because 7,375 rows
+remained unavailable or unsupported. The written SavedVariables after
+`/reload` contained both observations, including 11,519 individually
+purchased listings and 23,722 commodity listings from the revised scan.
+`/foreverprofit auction history` reported `saved=2 | last=partial` and
+35,241 listings in Booty Bay after reload.
+
+The original version 1 account-wide history kept four scans. Each recorded the
+market scope, location, build, source, request timestamp, response timestamp
+when available, coverage and individual listings. The live client returned
+an empty realm name, so version 1 fell back to the current character's
+opaque ID as its scope. Row indexes are positions within a scan.
+Identical listings at distinct positions retain their multiplicity.
+
+The offer lookup uses the newest scan in scope and requires an explicit
+maximum age. Price tiers count whole lots of the same size and buyout.
+A zero buyout denotes a bid-only listing. The adapter consults
+`GetItemKeyInfo` for the commodity flag. In the saved live scan, all 15,607
+positive-price commodity rows with quantity greater than one had a buyout
+evenly divisible by quantity. One Linen Cloth row contained 22 units for
+5,170 copper. This matches the total-buyout interpretation described by the
+[Forever Arbitrage addon](https://github.com/derek-etherton/Arbitrage#data-pipeline).
+Commodity tiers sum quantities at the exact per-unit price derived from
+the total buyout. Replaying the saved live scan through the final Lua 5.1
+normalizer accepted all 35,241 saved listings and found 138 Linen Cloth
+at 235 copper per unit. History carries no inferred sales.
+
+### PR #11 review follow-up
+
+**Market connectivity is unknown.** The generated Forever auction contract
+does not expose a backend market ID with the replication response.
+Blizzard's [Forever ruleset announcement](https://worldofwarcraft.blizzard.com/en-us/news/24302070)
+explains where characters can group. The successful in-game evidence above
+comes from one auctioneer in Booty Bay and cannot establish connectivity
+between auctioneers, factions, rulesets, or regions. Public forum reports
+about market connectivity do not establish the mapping from the in-game
+auctioneer to a backend market.
+
+Version 2 scopes lookups to the observed auction interaction using the
+player and auctioneer unit GUIDs as opaque identifiers, the auctioneer name,
+zone, and minimap location. It takes these fields from the open interaction,
+with no target fallback. A missing field leaves scope unknown and the scan
+available for diagnostics only. Different observed venue contexts do not
+share price lookups. Outside the auction interface, a caller must supply an
+explicit matching scope. A scope might change if the client changes the
+reported name, location, or auctioneer GUID.
+
+Item lookup and tier grouping use the full observed item payload, retaining
+variant information instead of pooling by base ID. Distinct payloads remain
+distinct even if some fields turn out to be UI context. Missing or unsupported
+payloads are counted as rejections.
+
+**Coverage and consistency are independent.** Complete coverage means every
+reported index was read and normalized. There is no exposed replication
+request ID, immutable snapshot ID, or generation counter. Same-count list
+updates might refresh the cache or replace results without detection, so
+consistency and request attribution remain unknown even with full coverage.
+An observed replacement or competing request invalidates the result for
+price lookups. Rows and rejections remain available for diagnostics. The
+module exposes price observations and does not certify executable stock.
+
+Version 2 validates scan IDs, provenance, timestamps, counts, row payloads,
+rejection indexes, and coverage and consistency invariants before exposing
+stored scans. It keeps the last four scans under
+`ForeverProfitAuctionHistoryV2`. Version 1 remains in its original
+SavedVariables field. Its broader scope cannot establish which venue
+provided a quote. Invalid or unsupported version 2 data stays untouched.
+
+The history report counts each rejected index under its last observed
+reason after one local reread. The pre-review 7,375 rejected rows are known
+only as an aggregate because version 1 did not record their reasons.
+The reviewed normalizer accepted all 35,241 previously saved rows on Lua
+5.1.5 and identified 4,649 distinct item payloads.
+The readiness call reports readiness for throttled messages. Full
+replication's remaining server cooldown is still unknown to the adapter.
+
+### Stormwind live follow-up
+
+On 2026-11-28, a read-only scan at Auctioneer Jaxon in Stormwind City,
+Trade District, on build 71139 reported 273,060 rows. The 100,000-row cap
+stopped the read at 100,000. The addon retained 72,980 listings and reported
+`missing_item_link` for all 27,020 rejected indexes after rereading them.
+The other 173,060 indexes were outside the read cap. Coverage was partial
+and consistency was unknown. After `/reload`, the v2 validator accepted
+the saved scan, including the observed auctioneer and location. The legacy
+Booty Bay history remained available for comparison.
+
+The Booty Bay response arrived 1,011 seconds earlier and reported 42,616
+rows. Comparing the saved rows by exact item payload, purchase kind,
+quantity, buyout, minimum bid and current bid yielded 822 matches, with
+multiplicity limited by the smaller count for each tuple. The samples were
+taken at different times, both had partial coverage, and replication did
+not expose listing IDs. The count difference and tuple overlap therefore
+leave backend connectivity unknown. The Stormwind rejection breakdown
+describes this scan. The reason breakdown for the 7,375 Booty Bay
+rejections remains unavailable.
