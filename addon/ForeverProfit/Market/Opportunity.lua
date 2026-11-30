@@ -34,10 +34,21 @@ local function breakEven(cost, rate)
     end
 end
 
+function Opportunity.netSale(gross, rate)
+    local charge = fee(gross, rate)
+    if charge then return gross - charge end
+end
+
 -- Price each execution count independently. Acquire contains explicit total
 -- cash for a required missing quantity, including any surplus in whole lots.
+local function valueOf(used, price)
+    if used == 0 then return 0 end
+    return product(used, price)
+end
+
 local function costs(input, crafts)
-    local materials, cash, ownedValue = {}, 0, 0
+    local materials, cash, vendorValue, auctionValue, ownedValue = {}, 0, 0, 0, 0
+    local indicative = false
     for item, amount in pairs(input.reagents) do
         local required = product(amount, crafts)
         local observation = input.materials[item] or {}
@@ -48,22 +59,35 @@ local function costs(input, crafts)
             missing = required - used
             if missing == 0 then
                 purchase = 0
-            elseif observation.acquire and quantity(observation.acquire[missing]) then
-                purchase = observation.acquire[missing]
+            elseif observation.acquire then
+                local offer = observation.acquire[missing]
+                if type(offer) == "table" and quantity(offer.cost) then
+                    purchase = offer.cost
+                    indicative = indicative or offer.indicative == true
+                end
             end
         end
+        local auction = observation.auctionSale
+        local net = auction and auction.status == "current" and auction.market == input.market
+            and input.market ~= nil and type(auction.source) == "string"
+            and quantity(auction.age) and quantity(auction.unitNet) and auction.unitNet or nil
+        local vendor = quantity(observation.vendor) and observation.vendor or nil
         materials[item] = {
             required = required, owned = owned, missing = missing,
             purchase = purchase, market = observation.market,
+            purchaseOffer = missing and observation.acquire and observation.acquire[missing],
+            vendorUnit = vendor, auctionUnitNet = net, auctionSale = auction,
         }
         cash = sum(cash, purchase)
-        ownedValue = sum(ownedValue, used == 0 and 0 or product(used, observation.liquidation))
+        vendorValue = sum(vendorValue, valueOf(used, vendor))
+        auctionValue = sum(auctionValue, valueOf(used, net))
+        ownedValue = sum(ownedValue, valueOf(used, vendor and net and math.max(vendor, net)))
     end
-    return materials, cash, ownedValue
+    return materials, cash, ownedValue, vendorValue, auctionValue, indicative
 end
 
 local function evaluate(input, crafts)
-    local materials, cash, ownedValue = costs(input, crafts)
+    local materials, cash, ownedValue, vendorValue, auctionValue, indicative = costs(input, crafts)
     local total = sum(cash, ownedValue)
     local output = product(input.outputCount, crafts)
     local gross = product(output, input.listPrice)
@@ -72,13 +96,18 @@ local function evaluate(input, crafts)
     local capital = sum(cash, deposit)
     local profit
     if charge and total then profit = gross - charge - total end
+    local vendorCost = sum(cash, vendorValue)
+    local budget = input.inventory and (input.inventory[Resources.money] or 0)
     local minimumGross = breakEven(total, input.feeRate)
     return {
-        materials = materials, cash = cash, directLiquidation = ownedValue, cost = total,
+        materials = materials, cash = cash, directVendor = vendorValue, directAuction = auctionValue,
+        vendorProfit = charge and vendorCost and (gross - charge - vendorCost), cost = total,
         output = output, gross = gross, fee = charge, deposit = deposit, capital = capital,
         profit = profit, profitPerUnit = profit and profit / output,
         roi = profit and total > 0 and profit / total or nil,
         breakEven = minimumGross and output and math.ceil(minimumGross / output),
+        indicativeAcquisition = indicative, crafts = crafts,
+        hypothetical = crafts > input.craftLimit or budget == nil or capital == nil or capital > budget,
     }
 end
 
@@ -92,34 +121,26 @@ function Opportunity.evaluate(input)
     result.suggestedCrafts = 0
     result.ownedFinished = input.inventory and (input.inventory[input.product] or 0)
     result.ownListings = input.ownListings
-    result.ownSales = input.ownSales
-    local sales = quantity(input.ownSales) and input.ownSales or 0
-    local cap = math.min(input.cap, input.craftLimit)
-    local target = math.min(product(input.outputCount, cap) or maximum,
-        math.max(input.outputCount, sales))
     local stock = sum(result.ownedFinished, input.ownListings or 0)
-    if not stock then
+    if input.cap == 0 or input.craftLimit == 0 then
+        result.reason = "craft_unavailable"
+    elseif not stock then
         result.reason = "stock_unknown"
-    elseif stock >= target or (sales < input.outputCount and stock > 0) then
-        result.reason = cap == 0 and "craft_unavailable" or "already_stocked"
+    elseif stock > 0 then
+        result.reason = "already_stocked"
     elseif not result.profit or not result.capital or not result.output then
         result.reason = "data_unavailable"
     elseif result.profit <= 0 then
         result.reason = "unprofitable"
     else
-        local budget = input.inventory[Resources.money] or 0
-        local limit = math.floor((target - stock) / input.outputCount)
-        -- Unknown active listings allow at most one test execution.
-        if input.ownListings == nil then limit = math.min(limit, 1) end
-        for count = limit, 1, -1 do
-            local candidate = count == 1 and result or evaluate(input, count)
-            if candidate.capital and candidate.capital <= budget and candidate.profit
-                and candidate.profit > 0 then
-                result.suggestedCrafts = count
-                break
-            end
-        end
+        if not result.hypothetical then result.suggestedCrafts = 1 end
         result.reason = result.suggestedCrafts > 0 and "supported" or "insufficient_cash_or_supply"
     end
+    result.suggestedOutput = result.suggestedCrafts * input.outputCount
     return result
+end
+
+function Opportunity.forQuantity(input, crafts)
+    if not quantity(crafts) or crafts < 1 or crafts > 100 then return nil end
+    return evaluate(input, crafts)
 end
