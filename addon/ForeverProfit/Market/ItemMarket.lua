@@ -54,6 +54,8 @@ function ItemMarket.current(observation, market, item, now, maxAge)
     if not nonempty(observation.source) or not quantity(observation.observedAt)
         or (observation.coverage ~= "complete" and observation.coverage ~= "partial"
             and observation.coverage ~= "unknown")
+        or (observation.consistency ~= nil and observation.consistency ~= "unknown"
+            and observation.consistency ~= "verified")
         or not optionalQuantity(observation.indicativePrice)
         or not optionalQuantity(observation.observedQuantity)
         or not validTiers(observation.tiers) then
@@ -62,6 +64,7 @@ function ItemMarket.current(observation, market, item, now, maxAge)
     result.source = observation.source
     result.observedAt = observation.observedAt
     result.coverage = observation.coverage
+    result.consistency = observation.consistency or "unknown"
     result.age = now - observation.observedAt
     if result.age < 0 or result.age > maxAge then
         result.status = "stale"
@@ -88,7 +91,7 @@ local function localQuote(offers, scan, scope, variant, now, maxAge)
     local market = marketKey(scope)
     local observation = {
         market = market, item = variant, source = scan.source,
-        observedAt = scan.observedAt, coverage = scan.coverage,
+        observedAt = scan.observedAt, coverage = scan.coverage, consistency = scan.consistency,
     }
     if offers then
         local byItem, reason = Auctions.tiers(offers)

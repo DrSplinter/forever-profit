@@ -9,6 +9,7 @@ local observation = {
 
 local current = assert(market.current(observation, "test", item, 110, 10))
 assert(current.status == "current" and current.age == 10)
+assert(current.coverage == "complete" and current.consistency == "unknown")
 assert(current.indicativePrice == 0 and current.observedQuantity == 0)
 assert(current.history == nil and current.turnover == nil)
 for _, now in ipairs({ 99, 111 }) do
