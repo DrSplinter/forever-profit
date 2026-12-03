@@ -10,6 +10,10 @@ The economic model and planner are pure Lua, independent of the game client. WoW
 - [Economic semantics](docs/semantics.md)
 - [Architecture](docs/architecture.md)
 - [Roadmap](docs/roadmap.md)
+- [Autonomous development process](docs/development.md)
+- [Development checkpoint](docs/progress.md)
+
+For an autonomous coding agent, use the short start prompt in the development process. The roadmap describes the intended Rust companion and thin Lua addon; the current Lua implementation remains the reference until migration is verified.
 
 First vertical slice: recommend profitable vendor crafting using observed purchase offers, known recipes, available inventory and vendor sell prices. Auction sales and demand prediction follow.
 
