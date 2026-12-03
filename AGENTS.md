@@ -10,3 +10,7 @@ Read README.md, docs/semantics.md, docs/architecture.md, docs/roadmap.md, docs/d
 - Do not automate protected transactions or bypass client restrictions. Recommendations are user-approved.
 - Keep dependencies minimal and compatible with both standalone testing and the client. The Lua addon must not require network access; the external companion may use verified providers and must support a clearly marked last-valid offline cache.
 - Work on one issue per branch. Run documented checks, report results and limitations, open a PR referencing the issue. Do not merge automatically unless the user explicitly authorizes autonomous merging and all repository protections, independent approval requirements and quality gates are satisfied. Never bypass them.
+
+## Agent skills
+
+Use the repository skills under `.agents/skills/` for the corresponding phases of the autonomous workflow. For full-roadmap requests start with `roadmap-coordinator`; load the relevant skill in each delegated agent or execute its procedure explicitly if delegation is unavailable. See docs/development.md for the role mapping.
