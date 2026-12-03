@@ -54,3 +54,16 @@ Continue until all required roadmap acceptance criteria are verified on main, or
 ## Start prompt
 
 > Continue implementing ForeverProfit autonomously according to AGENTS.md and docs/development.md. Process the entire roadmap, resume existing PRs, and keep going until all remaining work is verified or genuinely blocked. Persist a checkpoint if interrupted.
+
+## Repository skills
+
+| Phase | Skill |
+| --- | --- |
+| Scheduling and resumption | `.agents/skills/roadmap-coordinator/SKILL.md` |
+| Contract and design | `.agents/skills/contract-design/SKILL.md` |
+| Implementation | `.agents/skills/issue-implementation/SKILL.md` |
+| Verification | `.agents/skills/contract-testing/SKILL.md` |
+| Review | `.agents/skills/adversarial-review/SKILL.md` |
+| Integration | `.agents/skills/pr-integration/SKILL.md` |
+
+The coordinator invokes or explicitly reads each applicable skill. Skills are reusable procedures, not independent agents by themselves. Delegate with the same issue contract and pinned base when subagents are available; otherwise perform separate phases and report the limitation.
