@@ -1,0 +1,29 @@
+{
+  "market": "forever.pvp.horde.us",
+  "item": { "id": 2589, "name": "Linen Cloth", "quality": "COMMON" },
+  "latest": {
+    "observedAt": "2026-11-05T14:02:11.000Z",
+    "source": "Addon scan",
+    "minBuyout": 18,
+    "median": 20,
+    "quantity": 3420,
+    "auctions": 212,
+    "median7d": 22,
+    "median30d": 21,
+    "median90d": null
+  },
+  "series": [
+    {
+      "t": "2026-11-04T14:00:00.000Z",
+      "min": 17,
+      "median": 21,
+      "p25": 19,
+      "p75": 24,
+      "quantity": 3100,
+      "auctions": 190
+    }
+  ],
+  "sales": { "estimatedPerDay": 12.5, "windowDays": 7 }
+}
+
+
