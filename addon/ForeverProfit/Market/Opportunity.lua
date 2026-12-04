@@ -52,15 +52,19 @@ local function costs(input, crafts)
     for item, amount in pairs(input.reagents) do
         local required = product(amount, crafts)
         local observation = input.materials[item] or {}
-        local owned, missing, used, purchase
+        local owned, missing, used, purchase, offer
         if input.inventory and required then
             owned = input.inventory[item] or 0
             used = math.min(required, owned)
             missing = required - used
             if missing == 0 then
                 purchase = 0
-            elseif observation.acquire then
-                local offer = observation.acquire[missing]
+            else
+                offer = observation.acquire and observation.acquire[missing]
+                local quote = observation.market
+                local basket = quote and input.market ~= nil and quote.market == input.market
+                    and namespace.ItemMarket.acquisition(quote, missing)
+                if basket and (not offer or basket.cost < offer.cost) then offer = basket end
                 if type(offer) == "table" and quantity(offer.cost) then
                     purchase = offer.cost
                     indicative = indicative or offer.indicative == true
@@ -75,7 +79,7 @@ local function costs(input, crafts)
         materials[item] = {
             required = required, owned = owned, missing = missing,
             purchase = purchase, market = observation.market,
-            purchaseOffer = missing and observation.acquire and observation.acquire[missing],
+            purchaseOffer = offer,
             vendorUnit = vendor, auctionUnitNet = net, auctionSale = auction,
         }
         cash = sum(cash, purchase)

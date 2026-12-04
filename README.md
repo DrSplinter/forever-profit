@@ -31,6 +31,7 @@ lua tests/planner.lua
 lua tests/auctions.lua
 lua tests/item_market.lua
 lua tests/opportunity.lua
+lua tests/opportunities_ui.lua
 ```
 
 Preview deployment to your client's existing AddOns directory, then run the same
@@ -60,3 +61,16 @@ The report includes row coverage, consistency, the observed auctioneer when
 available, and counts by rejection reason. The addon keeps four current-format
 scans across reloads and accepts at most one local request every 15 minutes.
 Prices for indivisible lots are in copper for the whole lot.
+
+Open a profession and run `/foreverprofit opportunities` to browse supported
+learned recipes. Refresh when your inventory or observations change. The
+window displays its auction venue and uses exact item variants from observations
+up to 30 minutes old. You can enter a target price for the selected recipe.
+Enter assumed fees in basis points and the refundable deposit per unit in
+copper, then choose **Apply assumptions**. The detail view compares the net
+auction estimate and observed vendor value of owned materials. It recalculates
+for your selected craft quantity and flags hypothetical quantities. Cash
+estimates for missing reagents use current merchant offers or an indicative
+auction basket that respects whole lots and observed volume. Confirm availability
+in the auction house. Own listings and confirmed sales are unavailable, so
+suggested production is limited to one trial craft.

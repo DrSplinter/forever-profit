@@ -279,7 +279,25 @@ local changed, full, unverified = addon.auctionObservations(variant, 60)
 assert(full == "complete" and unverified.consistency == "unknown")
 assert(unverified.lots[0].variant == "item:123:0" and changed[100] and not changed[0])
 
+-- A saved scan remains available to the Opportunities provider outside the
+-- auction window and with no merchant open. Keep exact variants separate.
+event("AUCTION_HOUSE_CLOSED")
+local wanted = { ["item:123:0"] = true, ["item:123:9"] = true, ["item:123:99"] = true }
+local quotes, label, coverage = addon.opportunityMarket(wanted, 60)
+assert(label == "Auctioneer A / Test location" and coverage == "complete")
+assert(quotes["item:123:0"].observedQuantity == 2000)
+assert(quotes["item:123:9"].observedQuantity == 40)
+assert(quotes["item:123:99"].observedQuantity == nil and quotes["item:123:99"].indicativePrice == nil)
+assert(quotes["item:123:0"].consistency == "unknown")
+local basket = assert(addon.ItemMarket.acquisition(quotes["item:123:9"], 23))
+assert(basket.cost == 230 and basket.units == 23 and basket.indicative)
+now = now + 61
+local refreshed, _, quoteStatus = addon.opportunityMarket(wanted, 60)
+assert(quoteStatus == "stale" and refreshed["item:123:0"].status == "stale")
+assert(addon.ItemMarket.acquisition(refreshed["item:123:0"], 1) == nil)
+
 now, count, venue = now + 900, 0, nil
+event("AUCTION_HOUSE_SHOW")
 addon.scanAuctions()
 event("REPLICATE_ITEM_LIST_UPDATE")
 frame:OnUpdate()

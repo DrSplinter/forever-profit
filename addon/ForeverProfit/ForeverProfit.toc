@@ -13,5 +13,7 @@ Market\Opportunity.lua
 Wow\Capture.lua
 Wow\Session.lua
 Wow\AuctionScan.lua
+Wow\Opportunities.lua
 UI\Recommendation.lua
+UI\Opportunities.lua
 Smoke.lua
